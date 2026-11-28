@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react
 import { flushSync } from "react-dom";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
+import { PHONE, useMediaQuery } from "../components/useMediaQuery";
 import { SwissLine } from "../components/SwissLine";
 import { useSearchParams } from "react-router-dom";
 import { GAME_ARTISTS, type GameArtist } from "../game/artists";
@@ -329,10 +330,17 @@ export function PlayPage() {
     if (movesListRef.current) movesListRef.current.scrollTop = 0;
   }, [state.startId, state.endId, state.guesses.length]);
 
-  // Custom game: a sheet from the bottom of the screen, over the start screen or the game. Escape closes it.
-  const openCustom = () => { setShowCustom(true); setCustomError(null); };
+  // Custom game: on phones a sheet from the bottom of the screen, over the start screen or the game; on wide screens
+  // it opens in place below the Custom game button, which closes it again. Escape closes it.
+  const isPhone = useMediaQuery(PHONE);
+  // Which screen it was opened on (the start screen or the game): moving to the other closes it, at once
+  const [customOnStart, setCustomOnStart] = useState(false);
+  const openCustom = () => { setShowCustom(true); setCustomError(null); setCustomOnStart(showStart); };
   const closeCustom = () => setShowCustom(false);
-  // Stays a moment after closing, to slide away (on every width: it's a sheet on wide screens too)
+  const toggleCustom = () => (showCustom ? closeCustom() : openCustom());
+  // Wide screens: while it's open below it, the button closes it (phones: the sheet covers it)
+  const customLabel = showCustom && !isPhone ? "Cancel custom game" : "Custom game";
+  // Stays a moment after closing, to slide away (phones) or shrink shut (wide screens)
   const [customShown, customClosing] = useLingering(showCustom ? true : null, { phoneOnly: false });
   useEffect(() => {
     if (!showCustom) return;
@@ -340,6 +348,14 @@ export function PlayPage() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [showCustom]);
+  // Wide screens: opening it in place puts the cursor in its first box and, once it has grown open (inlineCustom's
+  // onAnimationEnd; at once with reduced motion), scrolls it into view if it's below the fold
+  const revealCustom = () => customFormRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  useEffect(() => {
+    if (!showCustom || isPhone) return;
+    customFormRef.current?.querySelector("input")?.focus({ preventScroll: true });
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) revealCustom();
+  }, [showCustom, isPhone]);
 
   // Where the game has got to and the moves from there: from the server until the
   // graph has downloaded, then from the graph (worked out again when it arrives).
@@ -459,6 +475,60 @@ export function PlayPage() {
     setState(playing(game));
     setStarted(false);   // the custom puzzle opens on its start screen
   }, [customStart, customEnd, customStartPick, customEndPick, setSearchParams]);
+
+  // The custom game's fields: in the phone sheet, or in place below the button on wide screens
+  const customFields = (
+    <>
+      <p style={styles.customHint}>
+        Pick any two artists to connect
+      </p>
+      <ArtistAutocomplete
+        value={customStart}
+        onChange={setCustomStart}
+        onSelect={(s) => {
+          setCustomStart(s.name);
+          setCustomStartPick({ id: s.id, name: s.name });
+        }}
+        placeholder="Start artist or group"
+        inputStyle={styles.customInput}
+        ariaLabel="Start artist"
+      />
+      <ArtistAutocomplete
+        value={customEnd}
+        onChange={setCustomEnd}
+        onSelect={(s) => {
+          setCustomEnd(s.name);
+          setCustomEndPick({ id: s.id, name: s.name });
+        }}
+        placeholder="End artist or group"
+        inputStyle={styles.customInput}
+        ariaLabel="End artist"
+      />
+      {customError && <p style={styles.customError}>{customError}</p>}
+      <button
+        onClick={handleStartCustomGame}
+        disabled={customLoading || !customStart.trim() || !customEnd.trim()}
+        style={styles.customStartBtn}
+      >
+        {customLoading ? "Checking…" : "Start custom game"}
+      </button>
+    </>
+  );
+  // Wide screens: grows open below the button row (as Proximity's rows do). Pulled up by the row's gap (`gap`, negative)
+  // and padded down by its own, so it adds nothing while shut and nothing jumps as it closes.
+  const inlineCustom = (gap: number) => !isPhone && customShown && customOnStart === showStart && state.status !== "error" && (
+    <div
+      className={`row-expand${customClosing ? " row-collapsing" : ""}`}
+      style={{ marginTop: `${gap}px` }}
+      onAnimationEnd={(e) => { if (e.target === e.currentTarget && !customClosing) revealCustom(); }}
+    >
+      <div className="row-expand-inner">
+        <div ref={customFormRef} className="play-custom" style={styles.customInline} role="group" aria-label="Custom game">
+          {customFields}
+        </div>
+      </div>
+    </div>
+  );
 
 
   // Download the graph, then finish whatever the first render couldn't: a shared
@@ -669,6 +739,8 @@ export function PlayPage() {
   ) : null;
 
   const showStart = !started && state.status !== "error";
+  // Going from the start screen to the game or back (Start game, Random puzzle, Today's puzzle) closes the custom game
+  useEffect(() => { setShowCustom(false); }, [showStart]);
   // Start game: the start and end names (and par) glide from the start screen to their places in the game (a view
   // transition: index.css, .vt-play-*); the rest of the page switches at once. Without view transitions, or with
   // reduced motion, it just switches.
@@ -699,6 +771,7 @@ export function PlayPage() {
     const ro = new ResizeObserver(place);
     ro.observe(page);
     ro.observe(ends);
+    ro.observe(actions);   // the custom game opening below the buttons
     return () => ro.disconnect();
   }, [showStart, state.startArtist?.name, state.endArtist?.name, state.daily]);
   const startScreen = (
@@ -734,8 +807,9 @@ export function PlayPage() {
         <div className="play-start-more" style={styles.startMore}>
           {!state.daily && <button type="button" onClick={playToday} style={styles.startMoreBtn}>Today's puzzle</button>}
           <button type="button" onClick={startNewGame} disabled={state.status === "loading"} style={styles.startMoreBtn}>Random puzzle</button>
-          <button type="button" onClick={openCustom} aria-haspopup="dialog" style={styles.startMoreBtn}>Custom game</button>
+          <button type="button" onClick={toggleCustom} aria-haspopup={isPhone ? "dialog" : undefined} aria-expanded={isPhone ? undefined : showCustom} style={styles.startMoreBtn}>{customLabel}</button>
         </div>
+        {inlineCustom(-16)}
       </div>
         </div>
       </div>
@@ -888,14 +962,16 @@ export function PlayPage() {
               Random puzzle
             </button>
             <button
-              onClick={openCustom}
-              aria-haspopup="dialog"
+              onClick={toggleCustom}
+              aria-haspopup={isPhone ? "dialog" : undefined}
+              aria-expanded={isPhone ? undefined : showCustom}
               style={styles.outlineBtn}
             >
-              Custom game
+              {customLabel}
             </button>
           </div>
         )}
+        {inlineCustom(-36)}
         </div>
         </div>
 
@@ -974,46 +1050,14 @@ export function PlayPage() {
         </div>
       </div>
       )}
-      {customShown && state.status !== "error" && <>
+      {isPhone && customShown && customOnStart === showStart && state.status !== "error" && <>
         <SheetScrim onClose={closeCustom} everywhere closing={customClosing} />
           <div ref={customFormRef} className={`play-custom custom-sheet${customClosing ? " sheet-closing" : ""}`} style={styles.customForm} role="dialog" aria-modal="true" aria-label="Custom game">
             <div style={styles.customHead}>
               <span className="eyebrow">Custom game</span>
               <button type="button" onClick={closeCustom} className="info-close" style={styles.customClose} aria-label="Close">×</button>
             </div>
-            <p style={styles.customHint}>
-              Pick any two artists to connect
-            </p>
-            <ArtistAutocomplete
-              value={customStart}
-              onChange={setCustomStart}
-              onSelect={(s) => {
-                setCustomStart(s.name);
-                setCustomStartPick({ id: s.id, name: s.name });
-              }}
-              placeholder="Start artist or group"
-              inputStyle={styles.customInput}
-              ariaLabel="Start artist"
-            />
-            <ArtistAutocomplete
-              value={customEnd}
-              onChange={setCustomEnd}
-              onSelect={(s) => {
-                setCustomEnd(s.name);
-                setCustomEndPick({ id: s.id, name: s.name });
-              }}
-              placeholder="End artist or group"
-              inputStyle={styles.customInput}
-              ariaLabel="End artist"
-            />
-            {customError && <p style={styles.customError}>{customError}</p>}
-            <button
-              onClick={handleStartCustomGame}
-              disabled={customLoading || !customStart.trim() || !customEnd.trim()}
-              style={styles.customStartBtn}
-            >
-              {customLoading ? "Checking…" : "Start"}
-            </button>
+            {customFields}
           </div>
       </>}
       <ShareDialog open={shareOpen} onClose={() => setShareOpen(false)} title={shareTitle} summary={shareSummary} text={share} />
@@ -1185,6 +1229,8 @@ const styles: Record<string, React.CSSProperties> = {
   shareResultBtn: { height: "48px", padding: "0 28px", border: "none", background: "#7A1631", color: "#F3ECE1", fontWeight: 500, cursor: "pointer", fontSize: "15px" },
   // The custom game sheet (position, band and animation: .custom-sheet in index.css)
   customForm: { display: "flex", flexDirection: "column", gap: "20px" },
+  // In place on wide screens: 20px below the buttons
+  customInline: { display: "flex", flexDirection: "column", gap: "16px", paddingTop: "20px", maxWidth: "406px" },
   // The sheet's fields and button at the site's usual sizes: Play's filter box, its Start game button (phones: index.css)
   customInput: { width: "100%", height: "48px", padding: 0, fontSize: "22px", letterSpacing: "-0.03em" },
   customStartBtn: { height: "48px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 20px", border: "none", background: "#7A1631", color: "#F3ECE1", fontWeight: 500, fontSize: "15px", cursor: "pointer", textAlign: "center" },
