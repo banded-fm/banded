@@ -115,7 +115,7 @@ Game mode (Six Degrees of Music):
         → User navigates by selecting from valid connections list
         → Undo support, no revisiting, game persists 24h in localStorage
     Random Puzzle → another puzzle from the list; Today's Puzzle → back to the daily one
-    Custom game → in a bottom sheet (every width; over the start screen or the game), then that puzzle's start
+    Custom game → in a bottom sheet on phones (over the start screen or the game); on wide screens it opens in place below the Custom game button, which closes it again; moving between the start screen and the game closes it. Then that puzzle's start
                   screen; user picks any two connected artists/bands (no same-type requirement);
                   par = shortest path hops over all links (a listed pair keeps its listed par)
     Shared game → URL params (?start=<mbid>&end=<mbid>) load the exact same puzzle;
@@ -309,7 +309,7 @@ src/
 │   ├── SelectMenu.tsx    — A styled pick-one menu (the Map's "Go to a city"): keyboard and type-ahead; a native select on touch screens.
 │   ├── SheetScrim.tsx    — Phones: the dim layer behind every bottom sheet (artist, connection, concert, scene panels and the legend); a tap closes the sheet. Sheets rise in and the scrim fades in (index.css), and slide away when closed.
 │   ├── useMediaQuery.ts  — useMediaQuery / PHONE: whether the phone layout applies, kept up to date.
-│   ├── useLingering.ts   — Keeps a closed bottom sheet on screen for its slide-away (SHEET_CLOSE_MS); phones only unless asked (Play's custom game).
+│   ├── useLingering.ts   — Keeps a closed bottom sheet on screen for its slide-away (SHEET_CLOSE_MS); phones only unless asked (Play's custom game sheet and its in-place form).
 │   ├── SwissLine.tsx     — The design's zigzag line, drawing itself in on a loop (still with reduced motion); About, Proximity, Upcoming, and three crossing lines (`layered`) on the empty graph.
 │   ├── GraphView.tsx     — Force-directed 2D graph canvas. A person is a filled dot, a group a cluster of three (1.8x a person's width); not yet expanded = dashed outlines.
 │   │                       The name sits under the dot (graph/bubbles.ts wraps it; the box is the collision and pointer area); links run dot to dot, styled by graph/marks.ts.

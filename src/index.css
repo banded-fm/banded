@@ -700,9 +700,6 @@ input[type="checkbox"] { accent-color: var(--maroon); }
   max-height: 85dvh; overflow-y: auto;
   animation: sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@media (min-width: 641px) {
-  .custom-sheet { left: calc(50% - 280px); right: auto; width: 560px; padding: 16px 24px 28px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .custom-sheet, .sheet-scrim.sheet-scrim-all { animation: none; }
 }
