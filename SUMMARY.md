@@ -269,7 +269,7 @@ src/
 │   ├── marks.ts          — How each relationship is drawn (colour, width, dash) and the node inks; shared by GraphView and GraphLegend.
 │   └── SceneGraph.ts     — In-memory graph with dedup/merge, persistence, expanded tracking.
 ├── pages/
-│   ├── HomePage.tsx      — Default page (#/), no nav bar: a numbered row per page (HOME_LINKS), then the wordmark and one-line summary. Going to or from it, the nav bar slides down (or up) in 0.4 s on a springy linear() curve; the rest of the page, the title included, switches at once (view transitions: `viewTransition` links, `view-transition-name` in index.css; off with reduced motion).css; off with reduced motion).
+│   ├── HomePage.tsx      — Default page (#/), no nav bar: a numbered row per page (HOME_LINKS; wide screens: centred between the top and the wordmark), then the wordmark at the bottom with the summary beside it (phones: wordmark and summary first). Going to or from it, the nav bar slides down (or up) in 0.4 s on a springy linear() curve; the rest of the page, the title included, switches at once (view transitions: `viewTransition` links, `view-transition-name` in index.css; off with reduced motion).css; off with reduced motion).
 │   ├── ExplorePage.tsx   — Graph (#/graph): graph exploration via SQLite. Only person/group nodes. Albums filtered out.
 │   ├── PlayPage.tsx      — Six Degrees game: BFS pathfinding, valid moves list with relationship labels,
 │   │                       undo, sorted by rel_type priority, par scoring, reveal shortest path.

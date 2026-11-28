@@ -153,6 +153,8 @@ input[type="checkbox"] { accent-color: var(--maroon); }
    included, switches at once (no cross-fade). Browsers without view transitions
    just switch pages. */
 .home-title { width: fit-content; }
+/* Wide screens: the home page's wordmark right above the footer line (phones: the footer keeps to the bottom) */
+.home-page .site-footer { margin-top: 14px !important; }
 .app-nav { view-transition-name: app-nav; }
 ::view-transition-group(*),
 ::view-transition-old(*),
@@ -436,16 +438,25 @@ input[type="checkbox"] { accent-color: var(--maroon); }
   }
   .home-card {
     flex-wrap: wrap;
-    gap: 4px 14px !important;
+    gap: 4px 12px !important;
     min-height: 44px;
   }
   .home-card-title { width: auto !important; font-size: 26px !important; }
-  .home-card-text { flex-basis: 100%; padding-left: 42px; font-size: 13px !important; }
+  /* The numbers in an 18px column, 12px from the names; the descriptions under the names (the design) */
+  .home-card-num { width: 18px !important; }
+  .home-card-text { flex-basis: 100%; padding-left: 30px; font-size: 13px !important; }
   /* The wordmark and summary at the top (no nav bar on Home), then the pages; the footer at the foot */
   .home-foot { order: -1; margin: 0 0 20px !important; padding-top: 0 !important; flex-direction: column; align-items: flex-start !important; gap: 14px !important; }
-  .home-title { font-size: 29vw !important; }
-  .home-summary { font-size: 20px !important; padding-bottom: 0 !important; }
+  /* As wide as the screen less its 16px margins, the ink centred between them: the word's ink is 3.237em wide and
+     starts 0.0707em in from its box */
+  .home-title { font-size: calc((100vw - 32px) * 0.3089) !important; margin-left: -0.0707em !important; }
+  /* A 2px deep rule above the first page (Graph), in place of the tint rule (the design) */
+  .home-card:first-child { border-top: 2px solid var(--deep) !important; }
+  /* and no rule under the last (About) */
+  .home-card:last-child { border-bottom: none !important; }
+  .home-summary { flex: none !important; font-size: 20px !important; padding-bottom: 0 !important; }
   .home-page .site-footer { margin-top: auto !important; }
+  .home-links { flex: none !important; padding: 0 !important; justify-content: flex-start !important; }
   /* The footer: one line under the other */
   .site-footer { flex-direction: column; padding-left: 16px !important; padding-right: 16px !important; }
 
@@ -737,4 +748,11 @@ input[type="checkbox"] { accent-color: var(--maroon); }
 }
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) {
   .share-dialog, .share-dialog::backdrop { animation: none !important; }
+}
+
+/* Text for wide screens or phones only (the home page's descriptions) */
+.phone-only { display: none; }
+@media (max-width: 640px) {
+  .wide-only { display: none; }
+  .phone-only { display: inline; }
 }
