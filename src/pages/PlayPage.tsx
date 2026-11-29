@@ -677,6 +677,7 @@ export function PlayPage() {
   const share = state.startArtist && state.endArtist ? shareText({
     start: state.startArtist.name,
     end: state.endArtist.name,
+    number: state.daily ? puzzleNumber(state.daily) : undefined,
     dateLabel: state.daily ? new Date(`${state.daily}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : undefined,
     steps,
     hinted: state.hints,

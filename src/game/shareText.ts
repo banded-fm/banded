@@ -5,15 +5,16 @@
  */
 import { parVerdict } from "./result";
 
-/** 🟩 the end, 🟨 one away, 🟧 two away, 🟥 three or more; ⬜ not known (the graph hadn't loaded). */
+/** ✅ the end, 🟨 one away, 🟧 two away, 🟥 three or more; ⬜ not known (the graph hadn't loaded). */
 export function square(away: number | undefined): string {
-  return away === 0 ? "🟩" : away === 1 ? "🟨" : away === 2 ? "🟧" : away === undefined ? "⬜" : "🟥";
+  return away === 0 ? "✅" : away === 1 ? "🟨" : away === 2 ? "🟧" : away === undefined ? "⬜" : "🟥";
 }
 
 export interface ShareInput {
   start: string;
   end: string;
-  /** e.g. "12 Nov 2026" for the daily puzzle. */
+  /** The daily puzzle's number (#24) and date ("Nov 29, 2026"). */
+  number?: number;
   dateLabel?: string;
   /** How far each artist stepped to was from the end, in order (0 last when won; undefined if not known). */
   steps: (number | undefined)[];
@@ -29,7 +30,7 @@ export interface ShareInput {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function shareText(i: ShareInput): string {
-  const head = `Six Degrees of Music${i.dateLabel ? ` · ${i.dateLabel}` : ""}`;
+  const head = `Six Degrees of Music${i.number != null ? ` #${i.number}` : ""}${i.dateLabel ? ` · ${i.dateLabel}` : ""}`;
   // Still playing: an invitation to the same puzzle.
   if (!i.won && !i.gaveUp) {
     return [head, `Can you connect ${i.start} to ${i.end}?${i.par != null ? ` Par ${i.par}.` : ""}`, i.url].join("\n");
