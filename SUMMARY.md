@@ -123,7 +123,7 @@ Game mode (Six Degrees of Music):
                   the share icon (a square button after Undo and Hint, under the path; Apple's symbol on Apple devices,
                   Material's three dots elsewhere) opens a share dialog: the puzzle's MBID-based
                   link (avoids name ambiguity), or once won (the dialog opens by itself then) a
-                  Wordle-style result: a square per step by how far it was from the end (🟩 the end,
+                  Wordle-style result (headed with the daily puzzle's number and date): a square per step by how far it was from the end (✅ the end,
                   🟨 1 away, 🟧 2, 🟥 3+, ❓ hinted, ❌ gave up), steps vs par, the link
                   (game/shareText.ts)
     Distance     → after each step, "N away from <end>" (BFS out from the end to 3 steps, once
