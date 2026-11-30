@@ -231,7 +231,8 @@ Discover (upcoming concert recommendations, streamed: concertSearch.ts streamCon
     Spotify      → the concert panel's header has Spotify's icon (src/assets, unaltered) next to
                   the score: the headliner's Spotify page when MusicBrainz links it (the graph's
                   match, from the panel's paths; getSpotifyArtistUrl, inc=url-rels, cached a
-                  day), else Spotify's search for the name
+                  day), else Spotify's search for the name. The Graph's artist panel has the same icon,
+                  beside the group/person label (components/SpotifyLink.tsx)
 
 ```
 
@@ -317,7 +318,10 @@ src/
 │   │                       node marks (group, person, not expanded). Types and defaults in src/graph/relationships.ts.
 │   ├── InfoPanel.tsx     — Side panel (desktop) / bottom sheet (mobile) for node details: group/person,
 │   │                       name, MusicBrainz disambiguation, genres (graphDb.getArtistDetails, filled in
-│   │                       once the graph has loaded) and a link to the artist's MusicBrainz page.
+│   │                       once the graph has loaded), Spotify's icon beside the type (SpotifyLink) and a link to
+│   │                       the artist's MusicBrainz page.
+│   ├── SpotifyLink.tsx   — Spotify's icon linking to the artist (their Spotify page by MBID, else a search); in the
+│   │                       Graph's artist panel and Upcoming's concert panel.
 │   ├── RouteError.tsx    — The router's errorElement: "Something went wrong" with Reload and Go home, inside the nav and footer.
 │   └── DebugConsole.tsx  — Collapsible log console, shown when the URL has ?debug=1 or ?debug=true.
 ├── api/

@@ -3,8 +3,6 @@ import { PHONE, useMediaQuery } from "../components/useMediaQuery";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
 import { Fragment, useEffect, useRef, useState } from "react";
-// Spotify's own icon, unaltered (developer.spotify.com/documentation/design: "Icon", green RGB)
-import spotifyIcon from "../assets/spotify-icon-green.svg";
 import { searchCities, getCityEvents, type PollstarCity } from "../api/pollstar";
 import { CityAutocomplete } from "../components/CityAutocomplete";
 import { buildTieredGraphAccess } from "./tieredGraphAccess";
@@ -16,7 +14,7 @@ import type { RankedConcert } from "./concerts";
 import { ArtistAutocomplete } from "../components/ArtistAutocomplete";
 import { addPicked, chipLabel, fromSuggestion, loadLikedArtists, pickedKey, saveLikedArtists, type PickedArtist } from "./pickedArtists";
 import { loadCity, saveCity } from "./savedCity";
-import { getSpotifyArtistUrl } from "../api/musicbrainz";
+import { SpotifyLink } from "../components/SpotifyLink";
 
 /** Lets the browser draw (and handle Stop) between scores: each one runs on the main thread. */
 function yieldToBrowser(): Promise<void> {
@@ -391,18 +389,6 @@ function ConcertPanel({ concert: c, running, onClose, closing = false, inline = 
   const viaPath = pairs.find((p) => p.path && p.path.length > 0)?.path;
   const headlinerId = (viaPath ? viaPath[viaPath.length - 1]!.to.id : undefined)
     ?? pairs.find((p) => p.path && p.path.length === 0)?.node?.id;
-  // Spotify: the artist's own page when MusicBrainz links it, else Spotify's search for the name
-  const [spotifyPage, setSpotifyPage] = useState<{ id: string; url: string | null } | null>(null);
-  useEffect(() => {
-    if (!headlinerId || spotifyPage?.id === headlinerId) return;
-    let live = true;
-    getSpotifyArtistUrl(headlinerId)
-      .then((url) => { if (live) setSpotifyPage({ id: headlinerId, url }); })
-      .catch(() => { /* the search link stays */ });
-    return () => { live = false; };
-  }, [headlinerId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const spotifyUrl = (spotifyPage?.id === headlinerId ? spotifyPage?.url : null)
-    ?? `https://open.spotify.com/search/${encodeURIComponent(c.artistName)}`;
   const Box = inline ? "div" : "aside";
   return (
     <Box id="concert-panel" className={inline ? undefined : `info-panel${closing ? " sheet-closing" : ""}`} style={inline ? panelStyles.inline : panelStyles.panel} aria-label="How this concert fits">
@@ -413,18 +399,7 @@ function ConcertPanel({ concert: c, running, onClose, closing = false, inline = 
           ) : (
             <span style={panelStyles.muted}>{!c.scored ? (running ? "scoring…" : "not scored") : "not in graph"}</span>
           )}
-          {/* open.spotify.com links open the app where it's installed, as Spotify's guidelines ask */}
-          <a
-            href={spotifyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={styles.spotify}
-            aria-label={`Listen to ${c.artistName} on Spotify`}
-            title="Listen on Spotify"
-          >
-            {/* 22 px (Spotify's minimum is 21), with half its height clear around it inside the 44 px tap target */}
-            <img src={spotifyIcon} alt="" width={22} height={22} />
-          </a>
+          <SpotifyLink name={c.artistName} mbid={headlinerId} />
         </div>
         {!inline && <button onClick={onClose} className="info-close" style={panelStyles.close} aria-label="Close panel">
           ×
@@ -519,7 +494,6 @@ function formatDate(iso: string): string {
 
 const styles: Record<string, React.CSSProperties> = {
   headerStart: { display: "flex", alignItems: "center", gap: "0.25rem" },
-  spotify: { display: "flex", alignItems: "center", justifyContent: "center", width: "44px", height: "44px", margin: "-11px 0" },
   page: { flex: 1, display: "flex", overflow: "hidden", position: "relative" },
   container: { flex: 1, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "48px", padding: "38px 48px 48px", overflowY: "auto" },
   header: { flex: "0 1 660px", minWidth: 0 },
