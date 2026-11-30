@@ -663,11 +663,10 @@ export function PlayPage() {
   // What the share dialog shares: the result once won, else the puzzle (also after giving up).
   const shareUrl = (() => {
     if (!state.startId || !state.endId) return "";
-    const url = new URL(window.location.href);
-    url.search = "";
-    // Today's puzzle shares Play itself (banded.fm/#/play), which opens on the day's puzzle; any other puzzle shares
+    const url = new URL(`${import.meta.env.BASE_URL}play`, window.location.origin);
+    // Today's puzzle shares Play itself (banded.fm/play), which opens on the day's puzzle; any other puzzle shares
     // its start and end
-    url.hash = state.daily ? "#/play" : `#/play?${new URLSearchParams({ start: state.startId, end: state.endId }).toString()}`;
+    if (!state.daily) url.search = new URLSearchParams({ start: state.startId, end: state.endId }).toString();
     return url.toString();
   })();
   // How far each step was from the end: past AWAY_DEPTH counts as AWAY_DEPTH + 1 once the distances are known.

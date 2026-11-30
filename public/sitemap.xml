@@ -1,7 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- One URL: the app's pages are hash routes (/#/graph ...), which search engines treat as this one page -->
+<!-- A URL per page (src/seo.ts: PAGES) -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://banded.fm/</loc>
+  </url>
+  <url>
+    <loc>https://banded.fm/graph</loc>
+  </url>
+  <url>
+    <loc>https://banded.fm/map</loc>
+  </url>
+  <url>
+    <loc>https://banded.fm/proximity</loc>
+  </url>
+  <url>
+    <loc>https://banded.fm/upcoming</loc>
+  </url>
+  <url>
+    <loc>https://banded.fm/play</loc>
+  </url>
+  <url>
+    <loc>https://banded.fm/about</loc>
   </url>
 </urlset>

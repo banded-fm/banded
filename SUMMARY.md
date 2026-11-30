@@ -11,7 +11,7 @@ The app opens on a **Home** page (no nav bar: a numbered row per page, the wordm
 ## Tech stack
 
 - Vite + React 18 + TypeScript
-- react-router-dom (hash routes via createHashRouter, for GitHub Pages compatibility; a data router so links can use view transitions)
+- react-router-dom (paths via createBrowserRouter, so search engines see each page; a data router so links can use view transitions). Old hash links (banded.fm/#/play?…) are moved to their path before it starts (src/legacyHash.ts)
 - react-force-graph-2d for graph visualization
 - sql.js (SQLite compiled to WASM) for in-browser graph queries
 - In-memory SceneGraph with localStorage persistence (Explore view)
@@ -119,7 +119,7 @@ Game mode (Six Degrees of Music):
                   screen; user picks any two connected artists/bands (no same-type requirement);
                   par = shortest path hops over all links (a listed pair keeps its listed par)
     Shared game → URL params (?start=<mbid>&end=<mbid>) load the exact same puzzle;
-                  today's puzzle shares plain banded.fm/#/play instead (it opens on the day's puzzle);
+                  today's puzzle shares plain banded.fm/play instead (it opens on the day's puzzle);
                   the share icon (a square button after Undo and Hint, under the path; Apple's symbol on Apple devices,
                   Material's three dots elsewhere) opens a share dialog: the puzzle's MBID-based
                   link (avoids name ambiguity), or once won (the dialog opens by itself then) a
@@ -269,8 +269,8 @@ src/
 │   ├── marks.ts          — How each relationship is drawn (colour, width, dash) and the node inks; shared by GraphView and GraphLegend.
 │   └── SceneGraph.ts     — In-memory graph with dedup/merge, persistence, expanded tracking.
 ├── pages/
-│   ├── HomePage.tsx      — Default page (#/), no nav bar: a numbered row per page (HOME_LINKS; wide screens: centred between the top and the wordmark), then the wordmark at the bottom with the summary beside it (phones: wordmark and summary first). Going to or from it, the nav bar slides down (or up) in 0.4 s on a springy linear() curve; the rest of the page, the title included, switches at once (view transitions: `viewTransition` links, `view-transition-name` in index.css; off with reduced motion).css; off with reduced motion).
-│   ├── ExplorePage.tsx   — Graph (#/graph): graph exploration via SQLite. Only person/group nodes. Albums filtered out.
+│   ├── HomePage.tsx      — Default page (/), no nav bar: a numbered row per page (HOME_LINKS; wide screens: centred between the top and the wordmark), then the wordmark at the bottom with the summary beside it (phones: wordmark and summary first). Going to or from it, the nav bar slides down (or up) in 0.4 s on a springy linear() curve; the rest of the page, the title included, switches at once (view transitions: `viewTransition` links, `view-transition-name` in index.css; off with reduced motion).css; off with reduced motion).
+│   ├── ExplorePage.tsx   — Graph (/graph): graph exploration via SQLite. Only person/group nodes. Albums filtered out.
 │   ├── PlayPage.tsx      — Six Degrees game: BFS pathfinding, valid moves list with relationship labels,
 │   │                       undo, sorted by rel_type priority, par scoring, reveal shortest path.
 │   │                       Supports daily, random (from the list), custom (any two connected nodes), and shared (MBID URL) games.
@@ -296,13 +296,13 @@ src/
 │   │                       Async prepareArtists() prefetch + sync build() facade. Used by Similarity + Concerts.
 │   ├── searchResolution.ts — Pure logic: resolve an Explore search by MBID (the artist last searched or picked) or by name.
 │   └── AboutPage.tsx     — Project info, data source credits, GitHub link.
-│   └── ScenesPage.tsx     — Map (#/map): the scenes from scripts/find_scenes.py on a
+│   └── ScenesPage.tsx     — Map (/map): the scenes from scripts/find_scenes.py on a
 │                            world map (scenes/world-low.svg, -high.svg zoomed in), a dot per city; an open city amid its scattered scenes,
 │                            named and joined to it by lines; era colours rose to maroon; land drawn as dots; pan/zoom/pinch; filters (text, city, decades) behind a filter button; ?scene=<id>.
 ├── components/
 │   ├── ArtistAutocomplete.tsx — Artist input + dropdown (keyboard, ARIA combobox, 44px rows on phones).
 │   │                       Used by SearchBar, Discover, Similarity and Play's custom game.
-│   ├── Layout.tsx        — Shared nav bar: Graph (#/graph), Map (#/map), Proximity (#/proximity), Upcoming (#/upcoming), Play, About; the brand (the "banded" wordmark, src/assets/banded-logo.svg) links home; hidden on the home page. Pins SiteFooter under every page but Home (which puts it after its content) and About (which has the full credits).
+│   ├── Layout.tsx        — Shared nav bar: Graph (/graph), Map (/map), Proximity (/proximity), Upcoming (/upcoming), Play, About; the brand (the "banded" wordmark, src/assets/banded-logo.svg) links home; hidden on the home page. Pins SiteFooter under every page but Home (which puts it after its content) and About (which has the full credits).
 │   ├── SiteFooter.tsx    — One-line footer: the data sources (MusicBrainz, setlist.fm, Pollstar) and that connections and shows may be missing.
 │   │                       Inline tabs on desktop; hamburger menu below 640px.
 │   ├── SearchBar.tsx     — Search input, expand, reset. Responsive layout.
@@ -330,7 +330,7 @@ src/
 │   └── cache.ts          — localStorage request cache with TTL (used by pollstar.ts, 24h).
 ├── debug/
 │   └── DebugLog.ts       — Singleton log store. Enabled by debug=1/true in the query string or the
-│                           hash route's query (#/graph?debug=1); stays on until a reload without it.
+│                           query (/graph?debug=1); stays on until a reload without it.
 ├── test/
 │   ├── setup.ts          — Vitest setup (localStorage shim for Node env).
 │   ├── musicbrainz.integration.test.ts — Regression tests for recurring MB bugs (stubbed fetch).
@@ -341,7 +341,7 @@ src/
 │   └── fixtures/         — Captured MusicBrainz API responses (search-fuzz, artist-arctic-monkeys, etc.).
 ├── staleVersion.ts      — After a deploy an open tab's lazily loaded files are gone: reloadForNewVersion (once per 10 s),
 │                           isStaleFileError. Used by main.tsx (vite:preloadError) and the Map route's lazy import.
-├── App.tsx               — Router (createHashRouter, 7 routes: Home at /, Graph at /graph, Map at /map, Proximity at /proximity, Upcoming at /upcoming, Play, About; unknown paths go home).
+├── App.tsx               — Router (createBrowserRouter with the deploy's base, 7 routes: Home at /, Graph at /graph, Map at /map, Proximity at /proximity, Upcoming at /upcoming, Play, About; unknown paths go home).
 ├── main.tsx              — Entry point.
 ├── vite-env.d.ts         — Vite type declarations.
 ├── sql.js.d.ts           — sql.js type declarations.
@@ -399,7 +399,7 @@ public/
 ├── graph.db.gz           — Precomputed SQLite graph (committed, ~49MB).
 ├── favicon.ico / favicon.svg / apple-touch-icon.png — the "dd" mark: ICO (16, 32, 48 px), square SVG, 180 px PNG on paper for iOS.
 ├── .assetsignore         — Keeps graph.db.gz out of the Cloudflare upload (25 MiB asset cap).
-├── robots.txt / sitemap.xml — Crawling allowed; one URL (the pages are hash routes).
+├── robots.txt / sitemap.xml — Crawling allowed; a URL per page (src/seo.ts).
 ├── llms.txt              — Plain-text description of the site and its pages for LLM agents (llmstxt.org).
 └── sql-wasm.wasm         — sql.js WASM binary (committed, ~660KB).
 

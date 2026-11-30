@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { SiteFooter } from "./SiteFooter";
+import { pageMeta } from "../seo";
 import logo from "../assets/banded-logo.svg";
 
 // Names and order of the pages.
@@ -17,6 +18,9 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const current = NAV_ITEMS.find((item) => item.to === location.pathname);
+
+  // The tab's title: the page's (seo.ts, as in its HTML)
+  useEffect(() => { document.title = pageMeta(location.pathname).title; }, [location.pathname]);
 
   // Close the mobile menu after navigating
   useEffect(() => {

@@ -1,5 +1,29 @@
-import { defineConfig } from "vite";
+import fs from "node:fs";
+import path from "node:path";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { PAGES, pageHtml } from "./src/seo";
+
+// An HTML file per page (graph.html, play.html, …: Cloudflare serves them at /graph, /play, …), each index.html with
+// the page's own title, description and canonical URL, for search engines and link previews (src/seo.ts).
+function pageHtmlFiles(): Plugin {
+  let outDir = "";
+  return {
+    name: "banded-page-html",
+    apply: "build",
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    // Once the build is written (index.html with its script and style tags)
+    writeBundle() {
+      const index = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
+      for (const page of PAGES) {
+        if (page.path === "/") continue;
+        fs.writeFileSync(path.join(outDir, `${page.path.slice(1)}.html`), pageHtml(index, page));
+      }
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   // Is this a Cloudflare build? Workers Builds sets WORKERS_CI=1; Cloudflare
@@ -25,7 +49,7 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_GRAPH_DB_URL ?? (isCloudflareBuild ? CLOUDFLARE_R2_GRAPH_URL : "");
 
   return {
-    plugins: [react()],
+    plugins: [react(), pageHtmlFiles()],
     base,
     define: {
       // Inlined at build; read in src/db/graphDb.ts.
