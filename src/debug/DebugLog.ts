@@ -6,8 +6,8 @@ export interface LogEntry {
 }
 
 /**
- * True when the URL has debug=1 or debug=true, either in the query string
- * (/?debug=1#/graph) or in the hash route's own query (#/graph?debug=true).
+ * True when the URL has debug=1 or debug=true in its query (/graph?debug=1), or in the query of an old hash route
+ * (#/graph?debug=true; legacyHash.ts moves those into the query anyway).
  */
 export function debugFlagInUrl(loc?: Pick<Location, "search" | "hash">): boolean {
   if (!loc) return false;

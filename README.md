@@ -41,7 +41,7 @@ As you type, a dropdown suggests matching artists from the app's database. Each 
 
 ## Map
 
-A world map of music scenes (`#/map`). For each of 80 cities with at least 1,000 shows, `scripts/find_scenes.py` groups the local artists who share members, records or bills into scenes, each named after its place and most distinctive genre, with an era, its genres and its best-known artists (by Last.fm listeners, else Wikipedia languages). Tap a city to see its scenes around it; the filter button searches by scene, city, genre or artist and narrows to eras.
+A world map of music scenes (`/map`). For each of 80 cities with at least 1,000 shows, `scripts/find_scenes.py` groups the local artists who share members, records or bills into scenes, each named after its place and most distinctive genre, with an era, its genres and its best-known artists (by Last.fm listeners, else Wikipedia languages). Tap a city to see its scenes around it; the filter button searches by scene, city, genre or artist and narrows to eras.
 
 ## Proximity
 
@@ -74,7 +74,7 @@ python3 scripts/add_concertdb_edges.py   # "opened for" links from banded-data
 
 `process_mb_dump.py` starts from ~145 curated artists and, when a local banded-data ledger is present, from every artist with a concert in it, and keeps the download under 74 MB. `add_concertdb_edges.py` reads a local [banded-data](https://github.com/banded-fm/banded-data) ledger (`~/banded-data/data/ledger.sqlite`, or `--ledger` / `$CONCERTDB_LEDGER`) and adds an "opened for" link for every opener/headliner pair it has confirmed. It can be re-run on its own to refresh those links without rebuilding the graph.
 
-To see the debug log console, open the app with `?debug=1` or `?debug=true` in the URL, e.g. `http://localhost:5173/?debug=1` or `…/#/graph?debug=1`. It stays on while you navigate; reload without the flag to turn it off.
+To see the debug log console, open the app with `?debug=1` or `?debug=true` in the URL, e.g. `http://localhost:5173/?debug=1` or `…/graph?debug=1`. It stays on while you navigate; reload without the flag to turn it off.
 
 ## Deploying
 

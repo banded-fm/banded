@@ -1,4 +1,4 @@
-import { createHashRouter, RouterProvider, Navigate } from "react-router-dom";
+import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
 import { ExplorePage } from "./pages/ExplorePage";
@@ -8,10 +8,15 @@ import { SimilarityPage } from "./pages/SimilarityPage";
 import { AboutPage } from "./pages/AboutPage";
 import { RouteError } from "./components/RouteError";
 import { isStaleFileError, reloadForNewVersion } from "./staleVersion";
+import { redirectLegacyHash } from "./legacyHash";
 
-// A data router (createHashRouter) rather than <HashRouter>: links with
-// `viewTransition` (home <-> the other pages) only animate with one.
-const router = createHashRouter([
+// Links from before the pages had paths (banded.fm/#/play?…) go to the path (banded.fm/play?…)
+redirectLegacyHash();
+
+// Paths (banded.fm/play), so search engines see each page (they ignore what's after a #); Cloudflare serves the app
+// for any path (wrangler.jsonc). A data router rather than <BrowserRouter>: links with `viewTransition` (home <-> the
+// other pages) only animate with one.
+const router = createBrowserRouter([
   {
     element: <Layout />,
     children: [
@@ -41,7 +46,7 @@ const router = createHashRouter([
       },
     ],
   },
-]);
+], { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || "/" });
 
 function App() {
   return <RouterProvider router={router} />;
