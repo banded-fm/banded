@@ -8,7 +8,10 @@ import { edgeMark } from "../graph/marks";
 interface Props {
   visible: EdgeType[];
   onToggle: (type: EdgeType) => void;
-  /** Another bottom sheet (the artist panel) is open: on phones the legend's sheet closes so they don't stack. */
+  /**
+   * The artist panel is open: the legend closes so it doesn't cover it (on wide screens the open legend sits over the
+   * panel's corner of the page; on phones the two sheets would stack).
+   */
   otherSheetOpen?: boolean;
 }
 
@@ -19,7 +22,7 @@ interface Props {
 export function GraphLegend({ visible, onToggle, otherSheetOpen = false }: Props) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    if (otherSheetOpen && ref.current?.open && window.matchMedia("(max-width: 640px)").matches) closeLegend(ref.current, true);
+    if (otherSheetOpen && ref.current?.open) closeLegend(ref.current, true);
   }, [otherSheetOpen]);
   // On phones the legend is a bottom sheet: a tap anywhere outside it (and its button) closes it
   useEffect(() => {
