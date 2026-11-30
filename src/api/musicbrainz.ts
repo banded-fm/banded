@@ -157,21 +157,42 @@ export async function getArtistWithRelations(mbid: string): Promise<MBArtist> {
   });
 }
 
-/** An artist's Spotify page among its links (MusicBrainz's "free streaming" relations), or null. */
-export function pickSpotifyArtistUrl(relations: MBRelation[] | undefined): string | null {
-  const urls = (relations ?? [])
-    .filter((r) => r["target-type"] === "url" && r.url?.resource)
-    .sort((a, b) => Number(!!a.ended) - Number(!!b.ended))   // current links first
+/** An artist's links (with inc=url-rels), current ones first. */
+function linkUrls(relations: MBRelation[] | undefined, types?: string[]): string[] {
+  return (relations ?? [])
+    .filter((r) => r["target-type"] === "url" && r.url?.resource && (!types || types.includes(r.type)))
+    .sort((a, b) => Number(!!a.ended) - Number(!!b.ended))
     .map((r) => r.url!.resource);
-  return urls.find((u) => /^https?:\/\/open\.spotify\.com\/artist\/[A-Za-z0-9]+\/?$/.test(u)) ?? null;
 }
 
-/** The exact Spotify page MusicBrainz links for this artist, or null (cached a day, like the other lookups). */
-export async function getSpotifyArtistUrl(mbid: string): Promise<string | null> {
-  return cachedFetch(`mb_spotify_${mbid}`, async () => {
+/** An artist's Spotify page among its links (MusicBrainz's "free streaming" relations), or null. */
+export function pickSpotifyArtistUrl(relations: MBRelation[] | undefined): string | null {
+  return linkUrls(relations).find((u) => /^https?:\/\/open\.spotify\.com\/artist\/[A-Za-z0-9]+\/?$/.test(u)) ?? null;
+}
+
+/** A YouTube channel: youtube.com/@handle, /channel/…, /user/… or /c/… (not a video or playlist). */
+const YOUTUBE_CHANNEL = /^https?:\/\/(www\.|m\.)?youtube\.com\/(@[^/?#]+|(channel|user|c)\/[^/?#]+)\/?$/;
+
+/**
+ * An artist's YouTube channel among its links, or null: MusicBrainz's "youtube" relation (the artist's own
+ * channel) first, else a channel among its other links. A YouTube Music channel counts too, opened on YouTube.
+ */
+export function pickYouTubeArtistUrl(relations: MBRelation[] | undefined): string | null {
+  const music = (u: string) => u.replace(/^https?:\/\/music\.youtube\.com\/channel\//, "https://www.youtube.com/channel/");
+  return linkUrls(relations, ["youtube"]).map(music).find((u) => YOUTUBE_CHANNEL.test(u))
+    ?? linkUrls(relations).map(music).find((u) => YOUTUBE_CHANNEL.test(u))
+    ?? null;
+}
+
+/** The artist's own Spotify page and YouTube channel as MusicBrainz links them (each null when it doesn't). */
+export interface ArtistLinks { spotify: string | null; youtube: string | null }
+
+/** An artist's Spotify page and YouTube channel from MusicBrainz, in one request (cached a day, like the other lookups). */
+export async function getArtistLinks(mbid: string): Promise<ArtistLinks> {
+  return cachedFetch(`mb_links_${mbid}`, async () => {
     debugLog.log(`Querying MusicBrainz for links (${mbid})`);
     const artist = await mbFetch<MBArtist>(`/artist/${mbid}`, { inc: "url-rels" });
-    return pickSpotifyArtistUrl(artist.relations);
+    return { spotify: pickSpotifyArtistUrl(artist.relations), youtube: pickYouTubeArtistUrl(artist.relations) };
   });
 }
 

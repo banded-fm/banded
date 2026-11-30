@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { GraphNode } from "../graph/types";
+import { ListenLinks } from "./ListenLinks";
 import { getArtistDetails, getDb, isDbLoaded, type ArtistDetails } from "../db/graphDb";
 
 interface Props {
@@ -62,9 +63,13 @@ export function InfoPanel({ node, onClose, expanded = false, busy = false, onExp
   return (
     <aside className={`info-panel${closing ? " sheet-closing" : ""}`} style={styles.panel} aria-label="Node details">
       <div style={styles.header}>
-        <span className="eyebrow" style={styles.badge}>
-          {TYPE_LABELS[node.type] ?? node.type}
-        </span>
+        {/* The type, then Spotify's and YouTube's icons beside it (as in Upcoming's concert panel) */}
+        <div style={styles.headerStart}>
+          <span className="eyebrow" style={styles.badge}>
+            {TYPE_LABELS[node.type] ?? node.type}
+          </span>
+          {isMusicBrainzArtist(node) && <ListenLinks name={node.name} mbid={node.id} />}
+        </div>
         <button onClick={onClose} className="info-close" style={styles.closeBtn} aria-label="Close panel">
           ×
         </button>
@@ -155,6 +160,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     marginBottom: "0.5rem",
   },
+  headerStart: { display: "flex", alignItems: "center", gap: "0.25rem" },
   badge: {},
   closeBtn: {
     background: "none",

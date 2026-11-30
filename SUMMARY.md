@@ -228,10 +228,14 @@ Discover (upcoming concert recommendations, streamed: concertSearch.ts streamCon
           localStorage cache). The browser never calls Pollstar; when the function
           can't get the data (Pollstar refusing, nothing cached) the search fails
           ("Pollstar is unavailable right now")
-    Spotify      → the concert panel's header has Spotify's icon (src/assets, unaltered) next to
+    Spotify      → the concert panel's header has Spotify's black icon (src/assets) next to
                   the score: the headliner's Spotify page when MusicBrainz links it (the graph's
-                  match, from the panel's paths; getSpotifyArtistUrl, inc=url-rels, cached a
-                  day), else Spotify's search for the name
+                  match, from the panel's paths; getArtistLinks, inc=url-rels, cached a
+                  day), else Spotify's search for the name. The Graph's artist panel has the same icon,
+                  beside the group/person label (components/ListenLinks.tsx)
+    YouTube      → YouTube's almost-black icon beside Spotify's in both panels: the artist's channel from the same MusicBrainz
+                  request (its "youtube" link, else a channel among its streaming links: getArtistLinks,
+                  pickYouTubeArtistUrl), else YouTube's search for the name
 
 ```
 
@@ -317,7 +321,11 @@ src/
 │   │                       node marks (group, person, not expanded). Types and defaults in src/graph/relationships.ts.
 │   ├── InfoPanel.tsx     — Side panel (desktop) / bottom sheet (mobile) for node details: group/person,
 │   │                       name, MusicBrainz disambiguation, genres (graphDb.getArtistDetails, filled in
-│   │                       once the graph has loaded) and a link to the artist's MusicBrainz page.
+│   │                       once the graph has loaded), Spotify's and YouTube's icons beside the type (ListenLinks) and a link to
+│   │                       the artist's MusicBrainz page.
+│   ├── ListenLinks.tsx   — Spotify's and YouTube's icons linking to the artist (their Spotify page and YouTube channel
+│   │                       from MusicBrainz by MBID, else each site's search); in the Graph's artist panel and
+│   │                       Upcoming's concert panel.
 │   ├── RouteError.tsx    — The router's errorElement: "Something went wrong" with Reload and Go home, inside the nav and footer.
 │   └── DebugConsole.tsx  — Collapsible log console, shown when the URL has ?debug=1 or ?debug=true.
 ├── api/
