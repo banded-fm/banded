@@ -47,6 +47,8 @@ A world map of music scenes (`/map`). For each of 80 cities with at least 1,000 
 
 Score how closely an artist fits a group of artists you like, from 0 to 100, based on shared group members, collaborations, who opened for whom at concerts, and other connections in the music graph. Each kind of relationship has a weight (being in the same group counts most), and two artists are as close as the strongest chain of relationships between them: its weights multiplied together, a little less for every step beyond two (so two members of the same group are as close as it gets). Playing on, producing or touring with an artist who has very many such collaborators counts for less, so a big pop star's session players don't make everyone similar; group memberships and who opened for whom always count in full. Someone who played on many of an artist's songs is closer than a one-song guest; producing someone is a weaker tie that grows slowly with the number of songs and never gets as close as the others; opening for a band once already counts as close, and twice or more a bit closer. Artists missing from the built-in graph are looked up from the backend database and MusicBrainz.
 
+The breakdown fills in one artist at a time: each row appears as soon as that artist is scored (the overall score can only go up as the rest arrive), and the artists still being scored are listed below it.
+
 Tap an artist in the breakdown to see how it connects to the one you're comparing: the strongest chain of relationships between them, each link's weight, and how they multiply into the score.
 
 ## Upcoming

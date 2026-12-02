@@ -3,7 +3,7 @@ import { PHONE, useMediaQuery } from "../components/useMediaQuery";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { computeSimilarity, mergePairs, MIN_STRENGTH, pendingPairs, type PairScore, type SimilarityResult } from "./similarity";
+import { mergePairs, MIN_STRENGTH, resolveArtist, scoreLikedArtists, type PairScore, type SimilarityResult } from "./similarity";
 import { panelStyles, PathSteps, scoreColor, scoreFormula } from "../components/ConnectionPath";
 import { buildTieredGraphAccess } from "./tieredGraphAccess";
 import { ArtistAutocomplete } from "../components/ArtistAutocomplete";
@@ -42,9 +42,12 @@ export function SimilarityPage() {
   // The artist picked from the compare dropdown, while its name is still in the input.
   const [targetPick, setTargetPick] = useState<PickedArtist | null>(null);
   const [result, setResult] = useState<SimilarityResult | null>(null);
+  // Looking up the compared artist, before any row can be scored
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openPair, setOpenPair] = useState<PairScore | null>(null);
+  // Liked artists not scored yet: listed under the rows that are, each row showing as soon as it's scored
+  const [waiting, setWaiting] = useState<PickedArtist[]>([]);
   // Liked artists (node ids) still being searched for their closest connection
   const [searching, setSearching] = useState<Set<string>>(new Set());
   // Each Compute starts a new run; a slower earlier run's second pass is dropped
@@ -85,48 +88,73 @@ export function SimilarityPage() {
     setArtists(artists.filter((a) => pickedKey(a) !== pickedKey(artist)));
   };
 
+  // Leaving the page stops a run that's still scoring
+  useEffect(() => () => void ++runRef.current, []);
+
   const handleCompare = async () => {
     if (!target.trim() || artists.length === 0) return;
     const run = ++runRef.current;
+    const stopped = () => run !== runRef.current;
+    const liked = artists;
     setLoading(true);
     setError(null);
     setResult(null);
     setOpenPair(null);
+    setWaiting([]);
     setSearching(new Set());
 
     try {
       const tiered = await buildTieredGraphAccess();
-      // Resolve any artists missing from the core graph via Tier 2/3 first.
+      // The compared artist first (fetched from Postgres or MusicBrainz when the browser graph lacks it)
       const targetArtist = inputArtist(target, targetPick);
-      await tiered.prepareArtists([targetArtist, ...artists]);
+      await tiered.prepareArtists([targetArtist]);
+      if (stopped()) return;
       const graph = tiered.build();
-      // First pass: every pair scoring 5 or more, at once; the rest show 0 for now.
-      const quick = computeSimilarity(graph, targetArtist, artists, { quick: true });
-      if (run !== runRef.current) return;
-      setResult(quick);
+      const targetNode = resolveArtist(graph, targetArtist);
+      if (!targetNode) {
+        setResult({
+          targetName: targetArtist.name,
+          targetFound: false,
+          overallScore: 0,
+          pairs: liked.map((a) => ({ name: a.name, found: false, distance: null, score: 0, path: null })),
+        });
+        return;
+      }
+      setResult({ targetName: targetNode.name, target: targetNode, targetFound: true, overallScore: 0, pairs: [] });
+      setWaiting(liked);
       setLoading(false);
-      const pending = pendingPairs(quick);
-      if (!quick.target || pending.length === 0) return;
 
-      // Second pass, once the first is on screen: their closest connections (and any score of 2-4).
-      setSearching(new Set(pending.map((p) => p.node!.id)));
-      await nextPaint();
-      if (run !== runRef.current) return;
-      const deeper = computeSimilarity(
-        graph,
-        { name: quick.target.name, id: quick.target.id },
-        pending.map((p) => ({ name: p.node!.name, id: p.node!.id })),
-        { closest: true }
-      );
-      if (run !== runRef.current) return;
-      setResult((prev) => (prev ? mergePairs(prev, deeper.pairs) : prev));
-      // Keep an open panel on the same artist, now with its path
-      setOpenPair((prev) => (prev?.node && deeper.pairs.find((p) => p.node?.id === prev.node!.id)) || prev);
-      setSearching(new Set());
+      // Each liked artist is looked up in the background (the ones the browser graph lacks), scored as soon as
+      // it's ready, and shown once the browser has painted the one before. A pair the first pass finds nothing
+      // for shows 0 ("Looking for a connection…") until the second pass finds its closest connection.
+      const lookups = liked.map((a) => tiered.prepareArtists([a]));
+      await scoreLikedArtists(graph, targetNode, liked, {
+        ready: (i) => lookups[i]!,
+        isStopped: stopped,
+        pause: nextPaint,
+        onPair: (i, pair, pass) => {
+          setResult((prev) => (prev ? mergePairs(prev, [pair]) : prev));
+          if (pass === "quick") {
+            setWaiting((prev) => prev.filter((a) => pickedKey(a) !== pickedKey(liked[i]!)));
+            if (pair.found && pair.node && pair.path == null) setSearching((prev) => new Set(prev).add(pair.node!.id));
+          } else {
+            setSearching((prev) => {
+              const next = new Set(prev);
+              next.delete(pair.node!.id);
+              return next;
+            });
+            // Keep an open panel on the same artist, now with its path
+            setOpenPair((prev) => (prev?.node && prev.node.id === pair.node?.id ? pair : prev));
+          }
+        },
+      });
     } catch (e) {
-      if (run === runRef.current) setError(e instanceof Error ? e.message : "Unknown error");
+      if (!stopped()) setError(e instanceof Error ? e.message : "Unknown error");
     } finally {
-      if (run === runRef.current) setLoading(false);
+      if (!stopped()) {
+        setLoading(false);
+        setWaiting([]);
+      }
     }
   };
 
@@ -205,10 +233,10 @@ export function SimilarityPage() {
 
           <button
             onClick={handleCompare}
-            disabled={loading || !target.trim() || artists.length === 0}
+            disabled={loading || waiting.length > 0 || !target.trim() || artists.length === 0}
             style={styles.searchBtn}
           >
-            {loading ? <><span>Scoring…</span><span className="spinner spinner-light" aria-hidden="true" /></> : "See score"}
+            {loading || waiting.length > 0 ? <><span>Scoring…</span><span className="spinner spinner-light" aria-hidden="true" /></> : "See score"}
           </button>
         </div>
 
@@ -229,7 +257,7 @@ export function SimilarityPage() {
 
         {result && result.targetFound && (
           <div ref={resultsRef} className="scroll-target" style={styles.results}>
-            <div style={styles.scoreCard}>
+            {result.pairs.length > 0 && <div style={styles.scoreCard}>
               <div style={{ ...styles.scoreNumber, color: scoreColor(result.overallScore) }}>
                 {result.overallScore}
                 <span style={styles.scoreOutOf}>/100</span>
@@ -238,11 +266,11 @@ export function SimilarityPage() {
                 <div style={styles.scoreTarget}>{result.targetName}</div>
                 <div style={styles.scoreLabel}>{scoreLabel(result.overallScore)}</div>
               </div>
-            </div>
+            </div>}
 
             <h2 style={styles.resultsTitle}>
               Breakdown
-              {searching.size > 0 && <span className="spinner" style={styles.titleSpinner} aria-label="Still looking for some connections" />}
+              {(searching.size > 0 || waiting.length > 0) && <span className="spinner" style={styles.titleSpinner} aria-label="Still looking for some connections" />}
             </h2>
             {result.pairs.map((p, i) => {
               const card = (
@@ -301,6 +329,19 @@ export function SimilarityPage() {
                 <div key={`${p.name}-${i}`} style={{ ...styles.pairCard, ...(i === 0 ? styles.firstRow : {}) }}>{card}</div>
               );
             })}
+            {/* Liked artists still being looked up or scored, in list order: each moves up into place once scored */}
+            {waiting.map((a, i) => (
+              <div
+                key={`waiting-${pickedKey(a)}`}
+                className="pair-waiting"
+                style={{ ...styles.pairCard, ...(result.pairs.length === 0 && i === 0 ? styles.firstRow : {}) }}
+              >
+                <div style={styles.pairHeader}>
+                  <span style={{ ...styles.pairName, ...styles.waitingName }}>{chipLabel(a, artists)}</span>
+                  <span style={styles.pairMissing}>scoring…</span>
+                </div>
+              </div>
+            ))}
           </div>
         )}
         </div>
@@ -405,6 +446,7 @@ const styles: Record<string, React.CSSProperties> = {
   pairHeader: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "2px" },
   pairName: { fontWeight: 500, color: "#2E0A14", fontSize: "20px", letterSpacing: "-0.02em" },
   pairScore: { fontSize: "20px", fontWeight: 500 },
+  waitingName: { color: "#6B4A50" },
   pairMissing: { fontSize: "12px", letterSpacing: "0.1em", textTransform: "uppercase", color: "#6B4A50" },
   pairDetail: { fontSize: "13px", fontWeight: 400, color: "#6B4A50", display: "flex", flexDirection: "column", gap: "4px" },
   pairDistance: { color: "#6B4A50" },

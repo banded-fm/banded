@@ -247,9 +247,8 @@ export const MIN_STRENGTH = 0.02;
  */
 export const PATH_MIN_STRENGTH = 0.001;
 /**
- * The Similarity page's first, quick pass stops here (a score of 5): its pairs show
- * at once, a pair under it shows 0 while a second pass (`closest`) looks for its
- * closest connection (pendingPairs / mergePairs).
+ * The Similarity page's first, quick pass stops here (a score of 5): a pair under it
+ * shows 0 while a second pass looks for its closest connection (scoreLikedArtists).
  */
 export const QUICK_MIN_STRENGTH = 0.05;
 /** At most this many artists are expanded per search, to bound the time a search can take. */
@@ -600,19 +599,24 @@ export function computeSimilarity(
     };
   }
 
-  const pairs: PairScore[] = listArtists.map((a) => {
-    const node = resolveArtist(graph, a);
-    if (!node) return { name: refName(a), found: false, distance: null, score: 0, path: null };
-    // Read from the list artist to the target ("how does the artist I like lead to this one").
-    const path = connect(graph, node, target, minStrength);
-    if (!path) return { name: node.name, found: true, node, distance: null, path: null, strength: 0, score: 0 };
-    const strength = pathStrength(path);
-    return { name: node.name, found: true, node, distance: path.length, path, strength, score: strengthScore(strength) };
-  });
-
+  const pairs = listArtists.map((a) => scorePair(graph, a, target, minStrength));
   const overallScore = aggregateScore(pairs);
   const sortedPairs = [...pairs].sort((a, b) => b.score - a.score);
   return { targetName: target.name, target, targetFound: true, overallScore, pairs: sortedPairs };
+}
+
+/**
+ * One liked artist against the compared artist (`target`): the strongest path
+ * (`connect`, down to `minStrength`), read from the liked artist ("how does the
+ * artist I like lead to this one"), and its score.
+ */
+export function scorePair(graph: GraphAccess, liked: ArtistRef, target: SimNode, minStrength: number = MIN_STRENGTH): PairScore {
+  const node = resolveArtist(graph, liked);
+  if (!node) return { name: refName(liked), found: false, distance: null, score: 0, path: null };
+  const path = connect(graph, node, target, minStrength);
+  if (!path) return { name: node.name, found: true, node, distance: null, path: null, strength: 0, score: 0 };
+  const strength = pathStrength(path);
+  return { name: node.name, found: true, node, distance: path.length, path, strength, score: strengthScore(strength) };
 }
 
 /** The pairs a quick pass (`quick`) left without a path: they show 0 until a `closest` pass fills them in. */
@@ -620,11 +624,62 @@ export function pendingPairs(result: SimilarityResult): PairScore[] {
   return result.pairs.filter((p) => p.found && p.node && p.path == null);
 }
 
-/** `result` with `updates` (a later pass over some of its liked artists) swapped in by artist, re-scored and re-sorted. */
+/**
+ * `result` with `updates` swapped in by artist (a later pass over some of its liked artists) or added
+ * (artists scored since), re-scored and re-sorted.
+ */
 export function mergePairs(result: SimilarityResult, updates: PairScore[]): SimilarityResult {
   const byId = new Map(updates.filter((p) => p.node).map((p) => [p.node!.id, p]));
   const pairs = result.pairs.map((p) => (p.node && byId.get(p.node.id)) || p);
+  const present = new Set(result.pairs.flatMap((p) => (p.node ? [p.node.id] : [])));
+  pairs.push(...updates.filter((p) => !p.node || !present.has(p.node.id)));
   return { ...result, overallScore: aggregateScore(pairs), pairs: [...pairs].sort((a, b) => b.score - a.score) };
+}
+
+/**
+ * The Similarity page's scoring, one liked artist at a time, so each row can be shown as soon as it's ready.
+ *
+ * `ready(i)` resolves once liked artist `i` can be scored (the page fetches the ones missing from the
+ * browser graph from Postgres or MusicBrainz); artists are scored in the order they become ready, not
+ * list order. First pass: each down to QUICK_MIN_STRENGTH, reported through `onPair(i, pair, "quick")`.
+ * Second pass, once every artist has had its first: the closest connection (down to PATH_MIN_STRENGTH)
+ * of each found artist the first pass left without a path, reported with "closest". `pause` runs
+ * after each artist (to let the browser draw it); `isStopped` ends the run early.
+ */
+export async function scoreLikedArtists(
+  graph: GraphAccess,
+  target: SimNode,
+  liked: ArtistRef[],
+  {
+    ready = () => Promise.resolve(),
+    onPair,
+    pause = () => Promise.resolve(),
+    isStopped = () => false,
+  }: {
+    ready?: (i: number) => Promise<unknown>;
+    onPair: (i: number, pair: PairScore, pass: "quick" | "closest") => void;
+    pause?: () => Promise<void>;
+    isStopped?: () => boolean;
+  }
+): Promise<void> {
+  // An artist whose lookup failed is still scored (it shows as not found)
+  const waits = liked.map((_, i) => Promise.resolve().then(() => ready(i)).catch(() => undefined).then(() => i));
+  const left = new Set(liked.map((_, i) => i));
+  const later: Array<{ i: number; node: SimNode }> = [];
+  while (left.size > 0) {
+    const i = await Promise.race([...left].map((j) => waits[j]!));
+    left.delete(i);
+    if (isStopped()) return;
+    const pair = scorePair(graph, liked[i]!, target, QUICK_MIN_STRENGTH);
+    onPair(i, pair, "quick");
+    if (pair.found && pair.node && pair.path == null) later.push({ i, node: pair.node });
+    await pause();
+  }
+  for (const { i, node } of later) {
+    if (isStopped()) return;
+    onPair(i, scorePair(graph, { name: node.name, id: node.id }, target, PATH_MIN_STRENGTH), "closest");
+    await pause();
+  }
 }
 
 /** A candidate's score against the liked list, with how it connects to each liked artist (when in the graph). */
