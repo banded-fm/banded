@@ -414,7 +414,7 @@ public/
 wrangler.jsonc            — Cloudflare Workers config (static assets; `previews` block for PR builds).
 CLAUDE.md                 — Instructions for Claude Code sessions (imports this file).
 LICENSE.md                — Functional Source License 1.1, MIT Future License (FSL-1.1-MIT); MIT up to commit 6603378.
-CLA.md                    — Individual Contributor License Agreement, signed through CLA Assistant on a first PR.
+CLA.md                    — Individual Contributor License Agreement for banded and banded-data, signed once through CLA Assistant on a first PR.
 CONTRIBUTING.md           — Setup, checks, PR workflow, the CLA and license for contributors.
 ```
 

@@ -41,7 +41,7 @@ comment, so you and reviewers can try the change in a browser and on a phone.
 
 On your first pull request, the CLA Assistant bot asks you to sign Banded's
 [Contributor License Agreement](CLA.md). It takes one click and covers all your
-future contributions. You keep the copyright in your work; the agreement lets
+future contributions, here and to [banded-data](https://github.com/banded-fm/banded-data). You keep the copyright in your work; the agreement lets
 the project's owner license and use contributions as part of Banded, including
 commercially and under a different license in the future. Pull requests can be
 merged only once it's signed.
