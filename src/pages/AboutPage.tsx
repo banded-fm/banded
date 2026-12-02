@@ -120,8 +120,9 @@ export function AboutPage() {
         <section style={styles.section}>
         <h2 style={styles.heading}>Source Code</h2>
         <p style={styles.paragraph}>
-          Open-source contributions welcome at{" "}
-          <A href="https://github.com/banded-fm/banded">github.com/banded-fm/banded</A>
+          Contributions welcome at{" "}
+          <A href="https://github.com/banded-fm/banded">github.com/banded-fm/banded</A>. The code is source-available under the{" "}
+          <A href="https://github.com/banded-fm/banded/blob/main/LICENSE.md">Functional Source License</A>, and each version becomes MIT licensed after two years.
         </p>
 
         </section>

@@ -2,7 +2,7 @@
 
 > Banded (https://banded.fm) maps the real-world connections between musical artists: shared band members, side projects, collaborations, producers and opening acts. It is a single-page web app that runs in the browser; its pages need JavaScript, so this file describes them in plain text.
 
-Banded is built from MusicBrainz data dumps (artists, band membership, recording and production credits), concert history from setlist.fm, and upcoming concerts from Pollstar. The graph is precomputed into a SQLite database that the browser downloads and queries locally. It is free, has no ads, and is open source.
+Banded is built from MusicBrainz data dumps (artists, band membership, recording and production credits), concert history from setlist.fm, and upcoming concerts from Pollstar. The graph is precomputed into a SQLite database that the browser downloads and queries locally. It is free, has no ads, and its source code is public (Functional Source License, FSL-1.1-MIT).
 
 ## Pages
 

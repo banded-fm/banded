@@ -82,7 +82,22 @@ The app is a static site on Cloudflare (Workers Builds) at https://banded.fm. On
 
 ## Contributing
 
-Changes go through pull requests into `main`, one squashed commit per PR. Cloudflare builds a preview of every PR; the Cloudflare bot posts the preview link as a comment on the PR. See [`CLAUDE.md`](CLAUDE.md) for the full workflow and [`SUMMARY.md`](SUMMARY.md) for the architecture.
+Contributions are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup, the checks to run and how pull requests work. On your first pull request you'll be asked to sign the [Contributor License Agreement](CLA.md) (one click; you keep the copyright in your work). [`SUMMARY.md`](SUMMARY.md) explains the architecture.
+
+## License
+
+Banded was created by Rahul Jaisimha, who owns the project.
+
+The code is licensed under the [Functional Source License, Version 1.1, MIT Future License](LICENSE.md) (FSL-1.1-MIT):
+
+- You can use, copy, change and share it for any purpose except a **competing use**: offering it, or something built from it, in a commercial product or service that substitutes for Banded or offers substantially the same functionality.
+- Personal use, non-commercial research and education, and contributing back are all fine.
+- Each version becomes available under the **MIT license** two years after it's released.
+- Keep the copyright notice and the license with any copy.
+
+Versions up to and including commit [`6603378`](https://github.com/banded-fm/banded/commit/6603378) (December 2026) were released under the MIT license and remain available under it.
+
+The license covers Banded's own code and content. Data from other sources keeps its own terms: the graph (`public/graph.db.gz`) is built from [MusicBrainz](https://musicbrainz.org/doc/About/Data_License) data, whose core data is CC0 and whose tags and genres are CC BY-NC-SA 3.0, and concert data comes from setlist.fm and Pollstar under their terms. The "Banded" name and logo are not licensed for use as your own branding.
 
 ## Testing
 
