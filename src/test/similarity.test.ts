@@ -24,10 +24,13 @@ import {
   strengthScore,
   pendingPairs,
   mergePairs,
+  scoreLikedArtists,
+  scorePair,
   type GraphAccess,
   type SimNode,
   type SimNeighbor,
   type PairScore,
+  type SimilarityResult,
   type PathStep,
 } from "../pages/similarity";
 
@@ -653,6 +656,87 @@ describe("two passes (the Similarity page)", () => {
 });
 
 
+
+describe("one liked artist at a time (the Similarity page's rows)", () => {
+  /** Fan played on Mid's records; Mid on Star's (200 collaborators) and Indie's. */
+  function g(): GraphAccess {
+    const n = (id: string): SimNode => ({ id, name: id, type: "person" });
+    const edges: Array<[string, string]> = [["Fan", "Mid"], ["Mid", "Star"], ["Mid", "Indie"]];
+    const degrees: Record<string, number> = { Star: 200 };
+    return {
+      findNodeByName: (name) => (name === "Missing" ? null : n(name)),
+      findNodeById: (id) => n(id),
+      neighbors(id) {
+        const out: SimNeighbor[] = [];
+        for (const [s, t] of edges) {
+          if (s === id) out.push({ node: n(t), relType: "collaborated_with", outgoing: true });
+          if (t === id) out.push({ node: n(s), relType: "collaborated_with", outgoing: false });
+        }
+        return out;
+      },
+      degree: (id) => degrees[id] ?? 2,
+    };
+  }
+  const star: SimNode = { id: "Star", name: "Star", type: "person" };
+
+  it("scores each artist as soon as it's ready, then finds the closest connections the first pass missed", async () => {
+    const order: string[] = [];
+    let result: SimilarityResult = { targetName: "Star", target: star, targetFound: true, overallScore: 0, pairs: [] };
+    let releaseMid!: () => void;
+    const midReady = new Promise<void>((r) => (releaseMid = r));
+    const run = scoreLikedArtists(g(), star, ["Mid", "Fan", "Missing"], {
+      // Mid's lookup is slow: Fan and Missing are scored first
+      ready: (i) => (i === 0 ? midReady : Promise.resolve()),
+      onPair: (_i, pair, pass) => {
+        order.push(`${pass}:${pair.name}`);
+        result = mergePairs(result, [pair]);
+      },
+      pause: async () => {
+        if (order.length === 2) releaseMid();
+      },
+    });
+    await run;
+    expect(order).toEqual(["quick:Fan", "quick:Missing", "quick:Mid", "closest:Fan"]);
+    // The same rows and scores as scoring every artist at once
+    expect(result).toEqual(computeSimilarity(g(), "Star", ["Mid", "Fan", "Missing"], { closest: true }));
+  });
+
+  it("shows a row before the rest are scored, and the overall score only rises", async () => {
+    const overall: number[] = [];
+    let result: SimilarityResult = { targetName: "Star", target: star, targetFound: true, overallScore: 0, pairs: [] };
+    await scoreLikedArtists(g(), star, ["Fan", "Mid"], {
+      onPair: (_i, pair) => {
+        result = mergePairs(result, [pair]);
+        overall.push(result.overallScore);
+      },
+    });
+    expect(overall).toEqual([0, 6, 6]);
+    expect(result.pairs.map((p) => p.name)).toEqual(["Mid", "Fan"]);
+  });
+
+  it("stops when asked", async () => {
+    const seen: string[] = [];
+    let stop = false;
+    await scoreLikedArtists(g(), star, ["Mid", "Fan", "Indie"], {
+      onPair: (_i, pair) => {
+        seen.push(pair.name);
+        stop = true;
+      },
+      isStopped: () => stop,
+    });
+    expect(seen).toEqual(["Mid"]);
+  });
+
+  it("scores an artist whose lookup failed (as not found, or from what the graph has)", async () => {
+    const pairs: PairScore[] = [];
+    await scoreLikedArtists(g(), star, ["Missing"], {
+      ready: () => Promise.reject(new Error("offline")),
+      onPair: (_i, pair) => pairs.push(pair),
+    });
+    expect(pairs).toEqual([scorePair(g(), "Missing", star)]);
+    expect(pairs[0]!.found).toBe(false);
+  });
+});
 
 describe("bidirectional search (connect)", () => {
   /** A chain A - B - C - D - E - F - G - H of member_of links, plus a weak shortcut A - H. */

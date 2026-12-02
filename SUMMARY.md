@@ -166,11 +166,17 @@ Similarity mode (artist-to-scene fit scoring):
           whole, and costs a meeting exactly (each side counts one free hop; joined paths
           over MAX_HOPS are rejected). Paths read liked -> compared. At most MAX_HOPS (6)
           hops and MAX_EXPANDED (10,000) expansions shared by both ends; a pair under
-          MIN_STRENGTH (a score of 2) scores 0. The Similarity page runs two passes: a
-          quick one (quick: true, down to QUICK_MIN_STRENGTH 0.05) shows every pair scoring
-          5+ at once and the rest as 0 ("Looking for a connection…"); after it's painted, a
-          closest pass (down to PATH_MIN_STRENGTH 0.001) over just those (pendingPairs)
-          fills in their closest connections and any 2-4 scores (mergePairs).
+          MIN_STRENGTH (a score of 2) scores 0. The Similarity page scores one liked artist
+          at a time (scoreLikedArtists) and shows each row as soon as it's scored: the
+          compared artist is looked up first, then every liked artist's lookup starts at once
+          (prepareArtists, Postgres / MusicBrainz for the ones the browser graph lacks) and
+          each is scored as soon as its lookup is done, in that order; the rest are listed
+          below as "scoring…". Two passes: a quick one (scorePair down to QUICK_MIN_STRENGTH
+          0.05) gives every pair scoring 5+ and leaves the rest at 0 ("Looking for a
+          connection…"); once every artist has had it, a closest pass (down to
+          PATH_MIN_STRENGTH 0.001) fills in their closest connections and any 2-4 scores.
+          Each pair is merged in (mergePairs: swapped in or added, re-sorted, overall
+          re-scored, so the overall only rises) after the browser has painted the last.
           graphDb.getNeighbors keeps its two prepared statements for the search's
           thousands of calls
         → Overall = best pair + a diminishing bonus for every other pair scoring >= 60
@@ -590,8 +596,6 @@ supabase functions deploy pollstar-city --no-verify-jwt --project-ref lwqkjtzqjg
 Run `migrations/004_artist_search.sql` for fast dropdown search (`graph-neighbors` `?q=` works without it, just slower and with no `area`), and re-run `seed_supabase.py` to fill `area`. Run `migrations/005_collaborations.sql`, then `VACUUM FULL relationships;` on its own, before re-seeding with the collaborations model.
 
 ## What's missing / next steps
-
-- **Proximity: show each row as soon as it's scored**: the breakdown waits for the whole first pass; list each liked artist's row as its search finishes instead (lazy rows), as Upcoming's concerts already do.
 
 - **On-demand MusicBrainz refresh**: Edge function that checks if an artist's relationships are stale (e.g. >30 days) when queried, and fetches latest data from MusicBrainz API to update Supabase. Same pattern as venue-search but for band memberships and collaborations. Handles new records/collaborations appearing over time.
 - **opened_for in Postgres**: seed `opened_for` edges into `relationships` too (graph-neighbors already returns the type).
