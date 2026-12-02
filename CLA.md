@@ -7,13 +7,18 @@ commercially. You keep the copyright in your contributions and can do anything
 you like with them yourself.
 
 You accept this agreement by signing it through the CLA Assistant prompt on your
-first pull request. It covers that pull request and every Contribution you make
-to Banded afterwards.
+first pull request to any of Banded's repositories. It covers that pull request
+and every Contribution you make to Banded afterwards, in any of its
+repositories.
 
 ## 1. Definitions
 
 - **"Owner"** means Rahul Jaisimha, the owner of the Banded project, and anyone
   the Owner transfers the project to.
+- **"Banded"** means the Banded project: its repositories, including
+  [banded](https://github.com/banded-fm/banded) and
+  [banded-data](https://github.com/banded-fm/banded-data), and any other
+  repository the Owner links to this agreement.
 - **"You"** means the individual signing this agreement.
 - **"Contribution"** means any code, documentation, data, design or other
   material You submit to the Owner for inclusion in Banded, through a pull
