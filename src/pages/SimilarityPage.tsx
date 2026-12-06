@@ -163,7 +163,7 @@ export function SimilarityPage() {
       <div className="page-container split" style={styles.container}>
         {/* The title on the left (the line under it); the fields and results in a ruled column on the right */}
         <div className="split-left" style={styles.header}>
-          <h1 className="page-title split-title" style={styles.title}>Proximity score</h1>
+          <h1 className="page-title split-title" style={styles.title}>Connection score</h1>
           <p className="split-sub" style={styles.subtitle}>
             See how closely an artist fits a group of artists you like, based on
             shared members and connections in the music graph.

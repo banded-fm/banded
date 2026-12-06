@@ -1,7 +1,7 @@
 /**
  * An artist and its 1-hop band relationships, live from MusicBrainz: the last
  * resort for an artist neither the browser graph nor Postgres has (Explore,
- * Similarity, Discover). One request (plus a search when only a name is known),
+ * Connection, Discover). One request (plus a search when only a name is known),
  * paced by the MusicBrainz client at about one a second and cached for 24 hours.
  */
 

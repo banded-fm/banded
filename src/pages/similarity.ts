@@ -241,13 +241,13 @@ export const MAX_HOPS = 6;
 /** A pair whose strongest path is weaker than this (a score under 2) scores 0. */
 export const MIN_STRENGTH = 0.02;
 /**
- * How weak a path the Similarity page still looks for (a score of 0.1), so a pair
+ * How weak a path the Connection page still looks for (a score of 0.1), so a pair
  * that scores 0 can still show its closest connection. Ranking (scoreArtistAgainstList)
  * stops at MIN_STRENGTH: it only needs the score, and a deeper search costs time per artist.
  */
 export const PATH_MIN_STRENGTH = 0.001;
 /**
- * The Similarity page's first, quick pass stops here (a score of 5): a pair under it
+ * The Connection page's first, quick pass stops here (a score of 5): a pair under it
  * shows 0 while a second pass looks for its closest connection (scoreLikedArtists).
  */
 export const QUICK_MIN_STRENGTH = 0.05;
@@ -577,7 +577,7 @@ export function strengthScore(strength: number): number {
 
 /**
  * Each pair is a bidirectional search between the liked artist and the compared
- * one (`connect`), read from the liked artist. `closest` (the Similarity page's
+ * one (`connect`), read from the liked artist. `closest` (the Connection page's
  * second pass): look for paths down to PATH_MIN_STRENGTH, so a pair scoring 0
  * still shows its closest connection; `quick` (its first pass): stop at
  * QUICK_MIN_STRENGTH.
@@ -637,7 +637,7 @@ export function mergePairs(result: SimilarityResult, updates: PairScore[]): Simi
 }
 
 /**
- * The Similarity page's scoring, one liked artist at a time, so each row can be shown as soon as it's ready.
+ * The Connection page's scoring, one liked artist at a time, so each row can be shown as soon as it's ready.
  *
  * `ready(i)` resolves once liked artist `i` can be scored (the page fetches the ones missing from the
  * browser graph from Postgres or MusicBrainz); artists are scored in the order they become ready, not

@@ -52,7 +52,7 @@ artists was looked up: 78,319 have a Wikidata item and 18,389 are known.
    longer connect at all. Collectives had been holding the sparse graph together.
 2. **Adding the site's other link types:** featured on (credited on each other's
    records), produced, and opened for. With all of them, nearly every pair connects
-   and paths are short and recognisable. This matches Explore and Similarity, so the
+   and paths are short and recognisable. This matches Explore and Connection, so the
    game now uses **every link type**.
 3. **Removing MusicBrainz's placeholder artists.** `[unknown]`, `[anonymous]`,
    `[traditional]` and the others were in the graph as if they were artists and linked

@@ -1,7 +1,7 @@
 /**
  * Tiered GraphAccess (Option 4).
  *
- * The similarity scorer uses a SYNCHRONOUS `GraphAccess` (sql.js is sync). Tier-2
+ * The connection scorer uses a SYNCHRONOUS `GraphAccess` (sql.js is sync). Tier-2
  * sources (Postgres edge function, MusicBrainz) are async, so we can't fetch
  * mid-scoring. Instead this module works in two phases:
  *

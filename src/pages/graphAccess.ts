@@ -1,6 +1,6 @@
 /**
- * Builds a `GraphAccess` (the interface the similarity scorer depends on)
- * backed by the real sql.js browser graph DB. Shared by the Similarity page and
+ * Builds a `GraphAccess` (the interface the connection scorer depends on)
+ * backed by the real sql.js browser graph DB. Shared by the Connection page and
  * the Discover "Concerts" flow so the adapter lives in one place.
  *
  * Uses ALL relationships (band memberships, support roles, album credits) so the

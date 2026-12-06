@@ -27,7 +27,7 @@ export interface ConcertSearchDeps {
   /** One page of the city's upcoming concerts, soonest first (paced: Pollstar is rate limited). */
   cityEvents(cityId: string, page: number): Promise<CityEventsPage>;
   /**
-   * Headliners' similarity to the liked artists, keyed by the name as given. Each
+   * Headliners' connection scores against the liked artists, keyed by the name as given. Each
    * one can be reported through `onScore` as soon as it's known (closest first),
    * before the whole batch is done.
    */

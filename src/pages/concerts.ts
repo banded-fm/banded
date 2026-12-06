@@ -1,9 +1,9 @@
 /**
- * Pure logic for turning Pollstar upcoming events into similarity-ranked concert
+ * Pure logic for turning Pollstar upcoming events into concert
  * recommendations. Kept free of React and network code so it can be unit-tested.
  *
  * Ranking: each concert is scored by how similar its HEADLINE artist is to the
- * user's taste list (via the graph-based similarity engine). Artists not present
+ * user's taste list (via the graph-based connection score). Artists not present
  * in the graph score 0 and sort to the bottom (still shown, flagged not-found).
  * Discover streams them (concertSearch.ts): a concert is listed before its
  * headliner is scored (`scored: false`) and moves into place once it is.
@@ -28,7 +28,7 @@ export interface RankedConcert {
   scored: boolean;
   /** Whether the headline artist was found in the graph. */
   artistFound: boolean;
-  /** Similarity of the headline artist to the taste list, 0..100. */
+  /** The headline artist's connection score against the taste list, 0..100. */
   score: number;
   /** How the headliner connects to each liked artist (read from the liked artist), once scored. */
   pairs?: PairScore[];
@@ -63,7 +63,7 @@ export function toConcert(
   };
 }
 
-/** Scored concerts first, highest similarity first (ties: soonest); then unscored ones by date. */
+/** Scored concerts first, highest connection score first (ties: soonest); then unscored ones by date. */
 export function sortConcerts(concerts: RankedConcert[]): RankedConcert[] {
   return [...concerts].sort((a, b) => {
     if (a.scored !== b.scored) return a.scored ? -1 : 1;
@@ -73,7 +73,7 @@ export function sortConcerts(concerts: RankedConcert[]): RankedConcert[] {
 }
 
 /**
- * Rank a set of events by headline-artist similarity to the taste list, all at
+ * Rank a set of events by the headline artist's connection score against the taste list, all at
  * once. Each headliner is scored once, however many venues it plays.
  */
 export function rankConcerts(graph: GraphAccess, events: PollstarEvent[], listArtists: ArtistRef[]): RankedConcert[] {

@@ -28,7 +28,9 @@ const router = createBrowserRouter([
           { path: "/graph", element: <ExplorePage /> },
           { path: "/play", element: <PlayPage /> },
           { path: "/upcoming", element: <DiscoverPage /> },
-          { path: "/proximity", element: <SimilarityPage /> },
+          { path: "/connection", element: <SimilarityPage /> },
+          // The Connection page was called Proximity (public/_redirects sends /proximity on with a 301 on Cloudflare)
+          { path: "/proximity", element: <Navigate to="/connection" replace /> },
           { path: "/about", element: <AboutPage /> },
           // Loaded on demand, with the map library. Its file missing (a deploy since this tab opened): reload once for
           // the new version, waiting meanwhile; past that, RouteError.

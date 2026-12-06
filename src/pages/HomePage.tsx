@@ -5,7 +5,7 @@ import { SiteFooter } from "../components/SiteFooter";
 export const HOME_LINKS = [
   { to: "/graph", label: "Graph", description: "Search artists and walk through their network: band members, side projects and collaborators.", short: "Explore an artist’s network" },
   { to: "/map", label: "Map", description: "Explore the world’s music scenes based on the artist clusters in the graph.", short: "The world’s music scenes" },
-  { to: "/proximity", label: "Proximity", description: "Find out how close any artist is to artists you already know.", short: "How close artists are to your taste" },
+  { to: "/connection", label: "Connection", description: "Find out how close any artist is to artists you already know.", short: "How close artists are to your taste" },
   { to: "/upcoming", label: "Upcoming", description: "Find upcoming concerts ranked by how close artists are to ones you know.", short: "Concerts that fit you" },
   { to: "/play", label: "Play", description: "Six degrees of music: a daily puzzle. Connect two artists through a series of shared musicians.", short: "Six degrees of music, daily" },
   { to: "/about", label: "About", description: "How it works and FAQs", short: "How it works" },

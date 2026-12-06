@@ -236,7 +236,7 @@ export function getRelDegree(nodeId: string, relType: string, types: string[]): 
   return relDegrees.counts.get(`${nodeId}|${relType}`) ?? 0;
 }
 
-/** getNeighbors' two queries, prepared once per loaded DB: the similarity search calls it thousands of times. */
+/** getNeighbors' two queries, prepared once per loaded DB: the connection score's search calls it thousands of times. */
 let neighborStatements: { db: DB; out: Statement; in: Statement } | null = null;
 
 /**
