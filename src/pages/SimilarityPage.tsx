@@ -7,6 +7,7 @@ import { mergePairs, MIN_STRENGTH, resolveArtist, scoreLikedArtists, type PairSc
 import { panelStyles, PathSteps, scoreColor, scoreFormula } from "../components/ConnectionPath";
 import { buildTieredGraphAccess } from "./tieredGraphAccess";
 import { ArtistAutocomplete } from "../components/ArtistAutocomplete";
+import { Chevron } from "../components/Chevron";
 import { addPicked, chipLabel, fromSuggestion, inputArtist, loadLikedArtists, pickedKey, saveLikedArtists, type PickedArtist } from "./pickedArtists";
 
 /**
@@ -273,32 +274,33 @@ export function SimilarityPage() {
               {(searching.size > 0 || waiting.length > 0) && <span className="spinner" style={styles.titleSpinner} aria-label="Still looking for some connections" />}
             </h2>
             {result.pairs.map((p, i) => {
+              // The name over its distance on the left; the score on the right, centred on both lines (as the chevron is)
               const card = (
-                <>
-                  <div style={styles.pairHeader}>
-                    <span style={styles.pairName}>{p.name}</span>
-                    {p.found ? (
-                      <span style={{ ...styles.pairScore, color: scoreColor(p.score) }}>
-                        {p.score}
-                      </span>
-                    ) : (
-                      <span style={styles.pairMissing}>not found</span>
+                <div style={styles.pairHeader}>
+                  <div style={styles.pairText}>
+                    <span style={{ ...styles.pairName, display: "block" }}>{p.name}</span>
+                    {p.found && (
+                      <div style={{ ...styles.pairDetail, marginTop: "2px" }}>
+                        <div style={styles.pairDistance}>
+                          {p.distance === null
+                            ? isSearching(p)
+                              ? "Looking for a connection…"
+                              : "No path found"
+                            : p.distance === 0
+                              ? "Same artist"
+                              : `${p.distance} hop${p.distance === 1 ? "" : "s"} away`}
+                        </div>
+                      </div>
                     )}
                   </div>
-                  {p.found && (
-                    <div style={styles.pairDetail}>
-                      <div style={styles.pairDistance}>
-                        {p.distance === null
-                          ? isSearching(p)
-                            ? "Looking for a connection…"
-                            : "No path found"
-                          : p.distance === 0
-                            ? "Same artist"
-                            : `${p.distance} hop${p.distance === 1 ? "" : "s"} away`}
-                      </div>
-                    </div>
+                  {p.found ? (
+                    <span style={{ ...styles.pairScore, color: scoreColor(p.score) }}>
+                      {p.score}
+                    </span>
+                  ) : (
+                    <span style={styles.pairMissing}>not found</span>
                   )}
-                </>
+                </div>
               );
               const isOpen = !!openPair && pairKey(openPair) === pairKey(p);
               return p.found ? (
@@ -315,7 +317,10 @@ export function SimilarityPage() {
                     aria-expanded={isOpen}
                     aria-controls="connection-panel"
                   >
-                    {card}
+                    {/* The name, distance and score, then the design's chevron: 22px after the score (18px on phones),
+                        centred on the whole row */}
+                    <span className="pair-body" style={styles.pairBody}>{card}</span>
+                    <Chevron className="pair-chevron" style={styles.pairChevron} />
                   </button>
                   {rowPair && pairKey(rowPair) === pairKey(p) && (
                     <div className={`row-expand${rowClosing ? " row-collapsing" : ""}`}>
@@ -442,8 +447,11 @@ const styles: Record<string, React.CSSProperties> = {
   firstRow: { borderTop: "none" },
   searchingLine: { display: "flex", alignItems: "center", gap: "10px", color: "#2E0A14", fontSize: "15px", fontWeight: 400 },
   titleSpinner: { marginLeft: "10px", verticalAlign: "middle", width: "14px", height: "14px" },
-  pairButton: { display: "block", width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", minHeight: "44px", borderRight: "none", borderBottom: "none" },
-  pairHeader: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "2px" },
+  pairButton: { position: "relative", display: "block", width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", minHeight: "44px", borderRight: "none", borderBottom: "none" },
+  pairBody: { display: "block", paddingRight: "31px" },
+  pairChevron: { position: "absolute", right: 0, top: "50%", marginTop: "-8px" },
+  pairHeader: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" },
+  pairText: { minWidth: 0 },
   pairName: { fontWeight: 500, color: "#2E0A14", fontSize: "20px", letterSpacing: "-0.02em" },
   pairScore: { fontSize: "20px", fontWeight: 500 },
   waitingName: { color: "#6B4A50" },

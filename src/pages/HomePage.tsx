@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { SiteFooter } from "../components/SiteFooter";
+import { Chevron } from "../components/Chevron";
 
 /** The pages the home screen links to, in nav order: a sentence on wide screens, a few words on phones (the design). */
 export const HOME_LINKS = [
@@ -19,6 +20,8 @@ export function HomePage() {
           <Link key={link.to} to={link.to} viewTransition className="home-card" style={{ ...styles.row, ...(i === HOME_LINKS.length - 1 ? styles.lastRow : {}) }}>
             <span className="home-card-num" style={styles.num} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
             <span className="home-card-title" style={styles.cardTitle}>{link.label}</span>
+            {/* Phones: the design's chevron at the end of the row, level with the name */}
+            <Chevron className="home-card-chevron" />
             <span className="home-card-text" style={styles.cardText}>
               <span className="wide-only">{link.description}</span>
               <span className="phone-only">{link.short}</span>

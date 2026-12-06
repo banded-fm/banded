@@ -127,6 +127,12 @@ input[type="checkbox"] { accent-color: var(--maroon); }
 /* Connection breakdown and Discover concert cards open a connection panel (Explore's .info-panel) */
 .pair-card:not([aria-expanded="true"]):hover { border-color: #D8CBBB !important; }
 .pair-card:focus-visible { outline: 2px solid #2E0A14; outline-offset: 2px; }
+/* A breakdown row's chevron turns to point down while the row is open in place (wide screens; phones open a sheet) */
+.pair-chevron { transition: transform 0.2s ease; }
+.pair-card[aria-expanded="true"] .pair-chevron { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .pair-chevron { transition: none; } }
+/* The home page's row chevrons are for phones */
+.home-card-chevron { display: none; }
 
 /* Discover: still searching (next to the status line) */
 .spinner {
@@ -445,6 +451,12 @@ input[type="checkbox"] { accent-color: var(--maroon); }
   /* The numbers in an 18px column, 12px from the names; the descriptions under the names (the design) */
   .home-card-num { width: 18px !important; }
   .home-card-text { flex-basis: 100%; padding-left: 30px; font-size: 13px !important; }
+  /* The chevron at the end of the row, centred on the whole row (name and description) */
+  .home-card { position: relative; padding-right: 21px !important; }
+  .home-card-chevron { display: block; position: absolute; right: 0; top: 50%; margin-top: -8px; }
+  /* Connection: 18px between a breakdown row's score and its chevron, which stays pointing right (a sheet opens) */
+  .pair-card .pair-body { padding-right: 27px !important; }
+  .pair-card[aria-expanded="true"] .pair-chevron { transform: none; }
   /* The wordmark and summary at the top (no nav bar on Home), then the pages; the footer at the foot */
   .home-foot { order: -1; margin: 0 0 20px !important; padding-top: 0 !important; flex-direction: column; align-items: flex-start !important; gap: 14px !important; }
   /* As wide as the screen less its 16px margins, the ink centred between them: the word's ink is 3.237em wide and
