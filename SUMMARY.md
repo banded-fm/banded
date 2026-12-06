@@ -276,6 +276,7 @@ src/
 │   └── PUZZLES.md        — How the puzzles were chosen: difficulty baseline, fame measure, tests, rules, schedule.
 ├── graph/
 │   ├── types.ts          — Node types, edge types, color maps.
+│   ├── pinch.ts          — Two-finger pan and zoom on touch screens: the camera from the fingers' midpoint and spread (GraphView).
 │   ├── marks.ts          — How each relationship is drawn (colour, width, dash) and the node inks; shared by GraphView and GraphLegend.
 │   └── SceneGraph.ts     — In-memory graph with dedup/merge, persistence, expanded tracking.
 ├── pages/
@@ -323,6 +324,8 @@ src/
 │   ├── SwissLine.tsx     — The design's zigzag line, drawing itself in on a loop (still with reduced motion); About, Connection, Upcoming, and three crossing lines (`layered`) on the empty graph.
 │   ├── GraphView.tsx     — Force-directed 2D graph canvas. A person is a filled dot, a group a cluster of three (1.8x a person's width); not yet expanded = dashed outlines.
 │   │                       The name sits under the dot (graph/bubbles.ts wraps it; the box is the collision and pointer area); links run dot to dot, styled by graph/marks.ts.
+│   │                       Touch screens: two fingers always pan and zoom, even starting on artists (they'd otherwise drag or select
+│   │                       them): from the second finger until all are up, GraphView takes the touches (graph/pinch.ts) and drops the taps.
 │   ├── GraphLegend.tsx   — Explore legend (a +/− toggle top right, level with the search; bottom left on phones; starts closed): per relationship type a checkbox, line mark, arrow direction;
 │   │                       node marks (group, person, not expanded). Types and defaults in src/graph/relationships.ts.
 │   ├── InfoPanel.tsx     — Side panel (desktop) / bottom sheet (mobile) for node details: group/person,

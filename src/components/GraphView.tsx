@@ -1,4 +1,5 @@
 import { useRef, useEffect, useMemo } from "react";
+import { pinchCentre, pinchZoom, touchCentre, type PinchAnchor } from "../graph/pinch";
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from "react-force-graph-2d";
 import type { ForceGraphData } from "../graph/types";
 import { LABEL_FONT, LINE_HEIGHT, boxCollide, layoutBubble, type BubbleLabel } from "../graph/bubbles";
@@ -273,6 +274,76 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
     wasEmpty.current = empty;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
+
+  // Touch screens: two fingers always pan and zoom, wherever they land. The graph's own pinch only works when both
+  // fingers start on the background: a finger on an artist goes to dragging that artist (and lifting it selects it),
+  // which on a graph filling the screen left no way to zoom or move. So from the second finger on, until every
+  // finger is up, this takes the gesture: the touches don't reach the graph's drag and zoom handlers (touchend
+  // still does, so a drag or pan the first finger started ends), the camera follows the fingers (graph/pinch.ts),
+  // and the taps the gesture leaves behind don't select anything. One finger works as before.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let active = false;
+    let anchor: PinchAnchor | null = null;
+    // Taps arriving just after the last finger lifts still belong to the gesture
+    let quietUntil = 0;
+    // Measured on the graph's canvas, not this container: the canvas can be bigger than the part of it on show
+    // (it's sized to the window), and the graph's camera centres on the canvas
+    const canvas = () => el.querySelector("canvas");
+    const points = (list: TouchList) => {
+      const r = (canvas() ?? el).getBoundingClientRect();
+      return Array.from({ length: list.length }, (_, i) => ({ x: list[i]!.clientX - r.left, y: list[i]!.clientY - r.top }));
+    };
+    const anchorAt = (list: TouchList) => {
+      const g = graphRef.current;
+      if (!g || list.length === 0) return;
+      const { mid, spread } = touchCentre(points(list));
+      anchor = { at: g.screen2GraphCoords(mid.x, mid.y), k: g.zoom(), spread };
+    };
+    const onStart = (e: TouchEvent) => {
+      if (!active && e.touches.length < 2) return;
+      active = true;
+      e.stopPropagation();
+      anchorAt(e.touches);
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!active) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const g = graphRef.current;
+      if (!g || !anchor || e.touches.length === 0) return;
+      const { mid, spread } = touchCentre(points(e.touches));
+      g.zoom(pinchZoom(anchor, spread), 0);
+      // The zoom as the graph allows it (it keeps within its limits)
+      const view = canvas() ?? el;
+      const c = pinchCentre(anchor, mid, g.zoom(), { width: view.clientWidth, height: view.clientHeight });
+      g.centerAt(c.x, c.y, 0);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!active) return;
+      if (e.touches.length > 0) return anchorAt(e.touches);
+      active = false;
+      anchor = null;
+      quietUntil = performance.now() + 400;
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && (active || performance.now() < quietUntil)) e.stopPropagation();
+    };
+    const capture = { capture: true, passive: false } as const;
+    el.addEventListener("touchstart", onStart, capture);
+    el.addEventListener("touchmove", onMove, capture);
+    el.addEventListener("touchend", onEnd, capture);
+    el.addEventListener("touchcancel", onEnd, capture);
+    el.addEventListener("pointerup", onPointerUp, true);
+    return () => {
+      el.removeEventListener("touchstart", onStart, capture);
+      el.removeEventListener("touchmove", onMove, capture);
+      el.removeEventListener("touchend", onEnd, capture);
+      el.removeEventListener("touchcancel", onEnd, capture);
+      el.removeEventListener("pointerup", onPointerUp, true);
+    };
+  }, []);
 
   return (
     <div ref={containerRef} style={{ flex: 1, position: "relative", overflow: "hidden", minWidth: 0 }}>
