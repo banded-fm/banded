@@ -1,4 +1,4 @@
-import { useRef, useEffect, useMemo } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
 import { pinchCentre, pinchZoom, touchCentre, type PinchAnchor } from "../graph/pinch";
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from "react-force-graph-2d";
 import type { ForceGraphData } from "../graph/types";
@@ -345,10 +345,28 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
     };
   }, []);
 
+  // The canvas is the size of the part of the page it's shown in. Left to itself the graph sizes it to the window,
+  // taller than the space under the search bar, so the view centred (and fitted) below the middle of what's on
+  // show, with the bottom of the graph cut off. Resizing keeps what's in the middle in the middle.
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const width = el.clientWidth, height = el.clientHeight;
+      setSize((prev) => (prev && prev.width === width && prev.height === height ? prev : width > 0 && height > 0 ? { width, height } : prev));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div ref={containerRef} style={{ flex: 1, position: "relative", overflow: "hidden", minWidth: 0 }}>
       <ForceGraph2D
         ref={graphRef as React.MutableRefObject<ForceGraphMethods | undefined>}
+        {...(size ?? {})}
         graphData={data}
         nodeLabel={isTouch ? "" : "name"}
         nodeColor="color"

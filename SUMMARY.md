@@ -326,6 +326,8 @@ src/
 │   │                       The name sits under the dot (graph/bubbles.ts wraps it; the box is the collision and pointer area); links run dot to dot, styled by graph/marks.ts.
 │   │                       Touch screens: two fingers always pan and zoom, even starting on artists (they'd otherwise drag or select
 │   │                       them): from the second finger until all are up, GraphView takes the touches (graph/pinch.ts) and drops the taps.
+│   │                       The canvas is sized to its container (ResizeObserver; the library's default is the window, which put the
+│   │                       view's centre and the first fit below the middle of what's on show).
 │   ├── GraphLegend.tsx   — Explore legend (a +/− toggle top right, level with the search; bottom left on phones; starts closed): per relationship type a checkbox, line mark, arrow direction;
 │   │                       node marks (group, person, not expanded). Types and defaults in src/graph/relationships.ts.
 │   ├── InfoPanel.tsx     — Side panel (desktop) / bottom sheet (mobile) for node details: group/person,
