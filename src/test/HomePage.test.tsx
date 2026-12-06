@@ -10,9 +10,9 @@ describe("HomePage", () => {
         <HomePage />
       </MemoryRouter>
     );
-    for (const to of ["/graph", "/map", "/play", "/upcoming", "/proximity", "/about"]) {
+    for (const to of ["/graph", "/map", "/play", "/upcoming", "/connection", "/about"]) {
       expect(html).toContain(`href="${to}"`);
     }
-    expect(HOME_LINKS.map((l) => l.label)).toEqual(["Graph", "Map", "Proximity", "Upcoming", "Play", "About"]);
+    expect(HOME_LINKS.map((l) => l.label)).toEqual(["Graph", "Map", "Connection", "Upcoming", "Play", "About"]);
   });
 });

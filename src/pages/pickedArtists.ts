@@ -1,5 +1,5 @@
 /**
- * The artists a user adds on Similarity and Discover. One picked from the
+ * The artists a user adds on Connection and Discover. One picked from the
  * dropdown keeps its MusicBrainz ID, so lookups use that exact artist: several
  * artists can share a name ("Fuzz", the USA rock band, and "Fuzz", Disturbed's
  * bassist). A name typed and added without picking has no ID and is looked up
@@ -48,7 +48,7 @@ export function inputArtist(text: string, picked: PickedArtist | null): PickedAr
 const STORAGE_KEY = "likedArtists";
 
 /**
- * The artists you like, shared by Similarity and Discover and remembered in this
+ * The artists you like, shared by Connection and Discover and remembered in this
  * browser, so they're there on the other page and after a reload.
  */
 export function loadLikedArtists(): PickedArtist[] {

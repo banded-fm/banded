@@ -614,7 +614,7 @@ describe("weak paths", () => {
   });
 });
 
-describe("two passes (the Similarity page)", () => {
+describe("two passes (the Connection page)", () => {
   /** Fan played on Mid's records; Mid on Star's (200 collaborators) and Indie's. */
   function g(): GraphAccess {
     const n = (id: string): SimNode => ({ id, name: id, type: "person" });
@@ -657,7 +657,7 @@ describe("two passes (the Similarity page)", () => {
 
 
 
-describe("one liked artist at a time (the Similarity page's rows)", () => {
+describe("one liked artist at a time (the Connection page's rows)", () => {
   /** Fan played on Mid's records; Mid on Star's (200 collaborators) and Indie's. */
   function g(): GraphAccess {
     const n = (id: string): SimNode => ({ id, name: id, type: "person" });

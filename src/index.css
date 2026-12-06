@@ -124,7 +124,7 @@ input[type="checkbox"] { accent-color: var(--maroon); }
      it; the graph runs the full width and shows below the box */
   .explore-page .info-panel { position: absolute; top: 0; right: 0; max-height: 100%; z-index: 4; box-shadow: -20px 0 0 var(--paper); } /* a 20px paper margin on its left, like the space below its content; the top rule stays in line with the content */
 }
-/* Similarity breakdown and Discover concert cards open a connection panel (Explore's .info-panel) */
+/* Connection breakdown and Discover concert cards open a connection panel (Explore's .info-panel) */
 .pair-card:not([aria-expanded="true"]):hover { border-color: #D8CBBB !important; }
 .pair-card:focus-visible { outline: 2px solid #2E0A14; outline-offset: 2px; }
 
@@ -142,7 +142,7 @@ input[type="checkbox"] { accent-color: var(--maroon); }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* On a maroon button: paper on a faint track */
 .spinner-light { border-color: rgba(243, 236, 225, 0.35); border-top-color: var(--paper); }
-/* Proximity's scores and Upcoming's progress button: scrolled to with a little room above */
+/* Connection's scores and Upcoming's progress button: scrolled to with a little room above */
 .scroll-target { scroll-margin-top: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 2.4s; }
@@ -290,11 +290,11 @@ input[type="checkbox"] { accent-color: var(--maroon); }
     animation: sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .sheet-scrim { animation: scrim-in 0.25s ease-out; }
-  /* Proximity's and Upcoming's sheets (a path from each liked artist) can take most of the screen */
+  /* Connection's and Upcoming's sheets (a path from each liked artist) can take most of the screen */
   #connection-panel, #concert-panel { max-height: 85dvh !important; }
   /* Graph: the artist sheet's add button, a larger + */
   .info-panel .info-expand { font-size: 32px !important; font-weight: 400 !important; }
-  /* Intros the size of the other pages' titles on phones (Proximity, Upcoming) */
+  /* Intros the size of the other pages' titles on phones (Connection, Upcoming) */
   .graph-empty-text { font-size: 56px !important; line-height: 0.86 !important; letter-spacing: -0.065em !important; }
   /* Play's start screen (Swiss-M-Play-Start): one column, the title in maroon, the ends on a 2px rule */
   .play-start.page-container { flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; gap: 0 !important; padding: 20px 16px max(16px, env(safe-area-inset-bottom)) !important; }
@@ -465,7 +465,7 @@ input[type="checkbox"] { accent-color: var(--maroon); }
     min-height: 44px;
   }
 
-  /* Proximity / Upcoming: the title over the ruled column; no line */
+  /* Connection / Upcoming: the title over the ruled column; no line */
   .split { flex-direction: column; justify-content: flex-start !important; gap: 0 !important; }
   .split-left, .split-right { flex: none !important; width: 100%; }
   .split .split-title { font-size: 56px !important; }
@@ -719,7 +719,7 @@ input[type="checkbox"] { accent-color: var(--maroon); }
   .sheet-closing, .legend-closing .graph-legend-body, .sheet-scrim-closing, .legend-closing .sheet-scrim { animation: none !important; }
 }
 
-/* Proximity and Upcoming on wide screens: a row opens in place, its details growing open beneath it (and closing
+/* Connection and Upcoming on wide screens: a row opens in place, its details growing open beneath it (and closing
    the same way: useLingering keeps them while they shrink) */
 .row-expand { display: grid; grid-template-rows: 1fr; animation: row-open 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .row-expand.row-collapsing { animation: row-close 0.24s cubic-bezier(0.4, 0, 1, 1) forwards; }

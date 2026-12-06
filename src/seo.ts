@@ -28,9 +28,9 @@ export const PAGES: PageMeta[] = [
     description: "The world's music scenes on a map: in 80 cities, clusters of connected artists, named by genre and era.",
   },
   {
-    path: "/proximity",
-    title: "Proximity: how close an artist is to your taste · Banded",
-    description: "Find out how close any artist is to artists you already know: a score from 0 to 100, and how they connect.",
+    path: "/connection",
+    title: "Connection score: how close an artist is to your taste · Banded",
+    description: "Find out how close any artist is to artists you already know: a connection score from 0 to 100, and how they connect.",
   },
   {
     path: "/upcoming",

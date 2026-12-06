@@ -42,12 +42,12 @@ describe("site footer", () => {
 });
 
 describe("nav bar", () => {
-  it("lists the pages by their names, in order: Graph, Map, Proximity, Upcoming, Play, About", () => {
+  it("lists the pages by their names, in order: Graph, Map, Connection, Upcoming, Play, About", () => {
     const html = render("/map");
     const at = (to: string) => html.indexOf(`href="${to}"`);
-    const order = ["/graph", "/map", "/proximity", "/upcoming", "/play", "/about"];
+    const order = ["/graph", "/map", "/connection", "/upcoming", "/play", "/about"];
     for (let i = 1; i < order.length; i++) expect(at(order[i]!)).toBeGreaterThan(at(order[i - 1]!));
-    for (const name of ["Graph", "Map", "Proximity", "Upcoming", "Play", "About"]) expect(html).toContain(`class="nav-label">${name}</span>`);
+    for (const name of ["Graph", "Map", "Connection", "Upcoming", "Play", "About"]) expect(html).toContain(`class="nav-label">${name}</span>`);
     expect(html).toMatch(/class="nav-current[^"]*"[^>]*>Map<\/span>/);
   });
 

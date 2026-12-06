@@ -32,7 +32,7 @@ export function DiscoverPage() {
   const [range, setRange] = useState<DateRange>(() => defaultRange());
   const [searchedRange, setSearchedRange] = useState<DateRange | null>(null);
   const [artistInput, setArtistInput] = useState("");
-  // Shared with Similarity and remembered in this browser
+  // Shared with Connection and remembered in this browser
   const [artists, setArtists] = useState<PickedArtist[]>(loadLikedArtists);
   useEffect(() => saveLikedArtists(artists), [artists]);
   const [concerts, setConcerts] = useState<RankedConcert[] | null>(null);
@@ -377,7 +377,7 @@ function ScoreLabel({ concert: c, running }: { concert: RankedConcert; running: 
 /**
  * How a concert's headliner connects to each liked artist: the strongest path
  * from each, best first. Explore's node panel (.info-panel): a sidebar on
- * desktop, a bottom sheet on phones, like the Similarity page's.
+ * desktop, a bottom sheet on phones, like the Connection page's.
  */
 function ConcertPanel({ concert: c, running, onClose, closing = false, inline = false }: {
   concert: RankedConcert; running: boolean; onClose: () => void; closing?: boolean;
@@ -524,7 +524,7 @@ const styles: Record<string, React.CSSProperties> = {
   results: { width: "100%" },
   resultsTitle: { fontSize: "12px", fontWeight: 500, letterSpacing: "0.1em", textTransform: "uppercase", color: "#2E0A14", borderTop: "2px solid #2E0A14", paddingTop: "12px", marginBottom: "8px" },
   // A row per concert: 1px tint rules, a maroon edge; the open one is marked deep
-  // A plain ruled row, as on Proximity: no edge colour, nothing marking a concert already opened (border: none first,
+  // A plain ruled row, as on Connection: no edge colour, nothing marking a concert already opened (border: none first,
   // or a button's default border shows as a grey line down the left)
   card: { border: "none", borderTop: "1px solid #D8CBBB", padding: "10px 0", background: "transparent" },
   // Rules only between rows: none above the first

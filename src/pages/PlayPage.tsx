@@ -514,7 +514,7 @@ export function PlayPage() {
       </button>
     </>
   );
-  // Wide screens: grows open below the button row (as Proximity's rows do). Pulled up by the row's gap (`gap`, negative)
+  // Wide screens: grows open below the button row (as Connection's rows do). Pulled up by the row's gap (`gap`, negative)
   // and padded down by its own, so it adds nothing while shut and nothing jumps as it closes.
   const inlineCustom = (gap: number) => !isPhone && customShown && customOnStart === showStart && state.status !== "error" && (
     <div

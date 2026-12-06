@@ -87,9 +87,9 @@ export function AboutPage() {
           large user base.
         </p>
 
-        <h3 style={styles.question}>How does the proximity score work?</h3>
+        <h3 style={styles.question}>How does the connection score work?</h3>
         <p style={styles.paragraph}>
-          The proximity score is determined by the closest connection path between two musical artists.
+          The connection score is determined by the closest connection path between two musical artists.
           Connections are weighted so that band members are the strongest connection, openers,
           supporting musicians and song credits come next, and producers are the weakest.
           Collaborations are worth more for more frequent collaborators. Hub damping applies so artists

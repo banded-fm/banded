@@ -8,7 +8,7 @@
  * function, with miss logging turned off: callers decide what counts as a miss
  * (Explore logs an artist the local graph lacks itself). An artist Postgres
  * doesn't have either (or a lookup that fails there) comes live from
- * MusicBrainz, the way Similarity and Discover's tiered access does.
+ * MusicBrainz, the way Connection and Discover's tiered access does.
  *
  * Remote answers are an artist plus its 1-hop neighbors (artists only, no
  * albums), which is all Explore expansion needs. Results are memoized for the session.

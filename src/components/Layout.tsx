@@ -8,7 +8,7 @@ import logo from "../assets/banded-logo.svg";
 const NAV_ITEMS = [
   { to: "/graph", label: "Graph" },
   { to: "/map", label: "Map" },
-  { to: "/proximity", label: "Proximity" },
+  { to: "/connection", label: "Connection" },
   { to: "/upcoming", label: "Upcoming" },
   { to: "/play", label: "Play" },
   { to: "/about", label: "About" },
