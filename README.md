@@ -59,6 +59,10 @@ Find upcoming concerts in any city, ranked by how well each headliner fits the a
 
 A daily puzzle: two musicians (or two groups) to connect through any connection Banded knows (band memberships, supporting roles, playing or singing on each other's records, producing them, opening for each other). Par is the closest connection through well-known artists (10+ Wikipedia editions); a shorter route beats it. The puzzles are a committed list, `src/game/puzzles.json`, one per day from `DAILY_START`; `src/game/PUZZLES.md` explains how they were chosen. There are also random puzzles from the list, and custom games between any two artists (par = shortest path). The page opens straight away with today's puzzle and its moves: until the music graph has downloaded, the moves come from the server.
 
+## Privacy
+
+No accounts, cookies, ads or tracking, so no cookie banner (analytics, when added, must be cookieless and named on the Privacy page). The browser keeps only your own choices (liked artists, last city, the current game, the graph you built) and a day's cache of lookups; the font is served with the site. The [Privacy page](https://banded.fm/privacy) (`src/pages/PrivacyPage.tsx`) lists what's kept and the services a visit uses (Cloudflare, Supabase, MusicBrainz): keep it in step when the app starts storing or contacting something new.
+
 ## Running
 
 ```bash

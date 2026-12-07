@@ -306,7 +306,11 @@ src/
 │   ├── tieredGraphAccess.ts — Tiered GraphAccess: core sql.js → Postgres → MusicBrainz.
 │   │                       Async prepareArtists() prefetch + sync build() facade. Used by Connection + Concerts.
 │   ├── searchResolution.ts — Pure logic: resolve an Explore search by MBID (the artist last searched or picked) or by name.
-│   └── AboutPage.tsx     — Project info, data source credits, GitHub link.
+│   ├── AboutPage.tsx     — Project info, data source credits, GitHub link; its layout (styles, A) is shared with PrivacyPage.
+│   ├── PrivacyPage.tsx   — Privacy (/privacy): no accounts, cookies or tracking; what's kept in the browser; the
+│   │                       services a visit uses (Cloudflare, Supabase, MusicBrainz); missed searches logged without personal data;
+│   │                       "Visit statistics": none yet, cookieless only when added (name the service there).
+│   │                       Linked from the footer and About. Keep it in step with what the code stores and contacts.
 │   └── ScenesPage.tsx     — Map (/map): the scenes from scripts/find_scenes.py on a
 │                            world map (scenes/world-low.svg, -high.svg zoomed in), a dot per city; an open city amid its scattered scenes,
 │                            named and joined to it by lines; era colours rose to maroon; land drawn as dots; pan/zoom/pinch; filters (text, city, decades) behind a filter button; ?scene=<id>.
@@ -362,11 +366,11 @@ src/
 │   └── fixtures/         — Captured MusicBrainz API responses (search-fuzz, artist-arctic-monkeys, etc.).
 ├── staleVersion.ts      — After a deploy an open tab's lazily loaded files are gone: reloadForNewVersion (once per 10 s),
 │                           isStaleFileError. Used by main.tsx (vite:preloadError) and the Map route's lazy import.
-├── App.tsx               — Router (createBrowserRouter with the deploy's base, 7 routes: Home at /, Graph at /graph, Map at /map, Connection at /connection (/proximity redirects there), Upcoming at /upcoming, Play, About; unknown paths go home).
+├── App.tsx               — Router (createBrowserRouter with the deploy's base, 8 routes: Home at /, Graph at /graph, Map at /map, Connection at /connection (/proximity redirects there), Upcoming at /upcoming, Play, About, Privacy; unknown paths go home).
 ├── main.tsx              — Entry point.
 ├── vite-env.d.ts         — Vite type declarations.
 ├── sql.js.d.ts           — sql.js type declarations.
-└── index.css             — Swiss theme (paper #F3ECE1, maroon #7A1631, deep #2E0A14; Space Grotesk from Google Fonts in index.html;
+└── index.css             — Swiss theme (paper #F3ECE1, maroon #7A1631, deep #2E0A14; Space Grotesk served with the site (@fontsource/space-grotesk, imported in main.tsx);
                             square corners, 2px rules, hard shadows), mobile styles (max-width: 640px block), the animated line.
 
 scripts/
@@ -494,6 +498,7 @@ CREATE TABLE graph_meta_added_nodes (value TEXT PRIMARY KEY); -- acts it added (
 - **graph.db.gz loader (local-first, CDN fallback)**: `graphDb.ts` tries the same-origin committed file first, then falls back to the CDN URL (`VITE_GRAPH_DB_URL` or the build-time `__GRAPH_DB_CDN_URL__`) if the local file is missing/HTML-fallback. Cloudflare builds (`__ASSETS_ON_CDN__`) skip the same-origin try for graph.db.gz and scenes.json, which they never deploy, so there's no 404 on every visit. On Cloudflare the local file is excluded from upload via `public/.assetsignore` (25 MiB asset cap), so it loads from R2.
 - **graph.db.gz committed to repo**: Deployed with the site, same origin = no CORS. Fits GitHub's 100MB file limit. **Cloudflare Pages caps static assets at 25 MiB**, below the file size — to deploy there, host `graph.db.gz` on a CDN and set `VITE_GRAPH_DB_URL` (see `docs/CDN_HOSTING.md`). `graphDb.ts` uses `VITE_GRAPH_DB_URL || same-origin file`. **GitHub Releases was tried and rejected**: release-asset URLs 302-redirect to `objects.githubusercontent.com` without reliable `Access-Control-Allow-Origin`, so cross-origin `fetch` fails CORS. Use Cloudflare R2 (free egress, controllable CORS policy, serves raw gzip bytes so the magic-number decompression path still works) or jsDelivr.
 - **License and ownership**: Rahul Jaisimha owns Banded. The code is under the Functional Source License (FSL-1.1-MIT, `LICENSE.md`): any use but a competing commercial product or service, each version MIT two years after release (versions up to `6603378` were MIT and stay so). Contributors sign `CLA.md` (CLA Assistant, on their first PR): they keep their copyright and give the owner a broad license, including relicensing and commercial use. Third-party data keeps its own terms (MusicBrainz: core CC0, tags and genres CC BY-NC-SA; setlist.fm; Pollstar). The site and `llms.txt` say "source code is public", not "open source" (FSL isn't an OSI license).
+- **Privacy (no cookie banner)**: no accounts, cookies, ads or tracking; no analytics yet, and any added must be cookieless (Cloudflare Web Analytics, Plausible, Umami; not Google Analytics) and named on /privacy, so no banner is needed. localStorage holds only the visitor's own choices and lookup caches, for features they use (exempt from consent under the ePrivacy rules), and never leaves the browser. The font is self-hosted (no Google Fonts request). IP addresses reach only the services the site runs on (Cloudflare, Supabase, MusicBrainz), listed on /privacy; Banded's own tables store nothing about visitors (search_misses: the query and its source only).
 - **Mostly client-side**: The site is static (Cloudflare) and graph queries run in the browser. Network calls are limited to Supabase edge functions (venue search, Tier-2 graph lookups, miss reporting), MusicBrainz (Tier-3 fallback) and Pollstar (concerts).
 - **No Spotify import**: removed. Since February 2026 Spotify's Development Mode allows at most 5 allow-listed users, and Extended Quota Mode is only for established businesses, so a public Spotify top-artists import isn't possible (the About page's FAQ explains this to users).
 - **Game persistence**: 24h in localStorage. New Game clears and regenerates.
