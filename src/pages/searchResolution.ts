@@ -31,3 +31,14 @@ export function resolveSearchTarget(
   }
   return { by: "name", name: query };
 }
+
+/** At most this many artists from a link (`/graph?expand=`): a scene lists up to 12. */
+export const MAX_EXPAND = 20;
+
+/**
+ * The artists a Graph link asks to start with (`?expand=<mbid>,<mbid>,…`, the Map's "View in Graph"): their IDs in
+ * order, blanks and repeats dropped, at most MAX_EXPAND. [] without the parameter.
+ */
+export function expandIdsFromParam(param: string | null): string[] {
+  return [...new Set((param ?? "").split(",").map((s) => s.trim()).filter(Boolean))].slice(0, MAX_EXPAND);
+}

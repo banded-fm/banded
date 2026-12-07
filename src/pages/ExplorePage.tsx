@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
 import { SearchBar } from "../components/SearchBar";
@@ -11,7 +12,7 @@ import { SceneGraph } from "../graph/SceneGraph";
 import { getDb, isDbLoaded } from "../db/graphDb";
 import { findArtist, findArtistById, getArtistNeighbors, inLocalGraph } from "../db/graphSource";
 import { debugLog } from "../debug/DebugLog";
-import { resolveSearchTarget, type SearchResolution } from "./searchResolution";
+import { expandIdsFromParam, resolveSearchTarget, type SearchResolution } from "./searchResolution";
 import type { GraphNode, NodeType, EdgeType } from "../graph/types";
 
 /** Map SQLite node types to our graph node types */
@@ -125,6 +126,33 @@ export function ExplorePage() {
   // from the dropdown or found by name). A search for that exact text resolves by ID instead of by an ambiguous
   // name (e.g. two artists named "Fuzz"); other text searches by name.
   const pendingNode = useRef<{ name: string; id: string } | null>(null);
+
+  // /graph?expand=<mbid>,<mbid>,… (the Map's "View in Graph"): a fresh graph with those artists, each expanded. The
+  // graph built so far is cleared, the IDs leave the address (a reload keeps the new graph, not a second reset), and
+  // everything is added at once, so the view fits the whole scene when it appears.
+  const [params, setParams] = useSearchParams();
+  const startedExpand = useRef(false);
+  useEffect(() => {
+    const ids = expandIdsFromParam(params.get("expand"));
+    if (ids.length === 0 || startedExpand.current) return;
+    startedExpand.current = true;
+    setParams((p) => { p.delete("expand"); return p; }, { replace: true });
+    graph.clear();
+    pendingNode.current = null;
+    setSelectedNode(null);
+    setError(null);
+    setVersion((v) => v + 1);
+    setLoading(true);
+    (async () => {
+      const found = await Promise.all(ids.map((id) => expandArtist({ by: "id", id }, graph).catch(() => null)));
+      const missing = found.filter((f) => !f).length;
+      if (missing === ids.length) setError("None of these artists could be found");
+      else if (missing > 0) setError(`${missing} of these ${ids.length} artists couldn't be found`);
+      graph.save();
+      setVersion((v) => v + 1);
+      setLoading(false);
+    })();
+  }, [params, setParams, graph]);
 
   // The graph downloads in the background (main.tsx); search works meanwhile.
   useEffect(() => {

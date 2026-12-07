@@ -41,7 +41,7 @@ As you type, a dropdown suggests matching artists from the app's database. Each 
 
 ## Map
 
-A world map of music scenes (`/map`). For each of 80 cities with at least 1,000 shows, `scripts/find_scenes.py` groups the local artists who share members, records or bills into scenes, each named after its place and most distinctive genre, with an era, its genres and its best-known artists (by Last.fm listeners, else Wikipedia languages). Tap a city to see its scenes around it; the filter button searches by scene, city, genre or artist and narrows to eras.
+A world map of music scenes (`/map`). For each of 80 cities with at least 1,000 shows, `scripts/find_scenes.py` groups the local artists who share members, records or bills into scenes, each named after its place and most distinctive genre, with an era, its genres and its best-known artists (by Last.fm listeners, else Wikipedia languages). Tap a city to see its scenes around it; the filter button searches by scene, city, genre or artist and narrows to eras. A scene's **View in Graph** button opens the Graph with just that scene's artists, each already expanded (it replaces the graph you had).
 
 ## Connection
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import worldLow from "../scenes/world-low.svg?raw";
 import { SelectMenu } from "../components/SelectMenu";
 import {
@@ -526,6 +526,16 @@ function ScenePanel({ scene, artistsBy, onClose, closing = false }: {
       <ul style={styles.artists}>
         {scene.artists.map(([id, name]) => <li key={id} style={styles.artist}>{name}</li>)}
       </ul>
+      {/* The Graph, started afresh with these artists expanded (ExplorePage's ?expand=) */}
+      {scene.artists.length > 0 && (
+        <Link
+          to={`/graph?expand=${scene.artists.map(([id]) => encodeURIComponent(id)).join(",")}`}
+          className="scene-graph-link"
+          style={styles.graphLink}
+        >
+          View in Graph
+        </Link>
+      )}
     </aside>
   );
 }
@@ -599,4 +609,9 @@ const styles: Record<string, React.CSSProperties> = {
   tag: { fontSize: "13px", border: "2px solid #2E0A14", padding: "2px 8px", color: "#2E0A14" },
   artists: { listStyle: "none", columns: 2, columnGap: "1rem", fontSize: "15px" },
   artist: { padding: "3px 0", breakInside: "avoid", color: "#2E0A14" },
+  // The site's primary button, full width under the artists, its label centred (as See score and Find concerts)
+  graphLink: {
+    display: "flex", alignItems: "center", justifyContent: "center", minHeight: "48px", marginTop: "18px",
+    padding: "0 20px", background: "#7A1631", color: "#F3ECE1", fontSize: "15px", fontWeight: 500, textDecoration: "none",
+  },
 };
