@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveSearchTarget } from "../pages/searchResolution";
+import { expandIdsFromParam, MAX_EXPAND, resolveSearchTarget } from "../pages/searchResolution";
 
 /**
  * Tests for the Explore search resolution logic.
@@ -37,5 +37,21 @@ describe("resolveSearchTarget", () => {
     // Name comparison is exact; a differently-cased query falls back to name search
     const result = resolveSearchTarget("fuzz", fuzzBand);
     expect(result).toEqual({ by: "name", name: "fuzz" });
+  });
+});
+
+describe("expandIdsFromParam (the Map's View in Graph link)", () => {
+  it("reads the IDs in order, dropping blanks and repeats", () => {
+    expect(expandIdsFromParam("a, b,,a ,c")).toEqual(["a", "b", "c"]);
+  });
+
+  it("gives nothing without the parameter", () => {
+    expect(expandIdsFromParam(null)).toEqual([]);
+    expect(expandIdsFromParam("")).toEqual([]);
+  });
+
+  it(`keeps at most ${MAX_EXPAND}`, () => {
+    const many = Array.from({ length: MAX_EXPAND + 5 }, (_, i) => `id${i}`).join(",");
+    expect(expandIdsFromParam(many)).toHaveLength(MAX_EXPAND);
   });
 });

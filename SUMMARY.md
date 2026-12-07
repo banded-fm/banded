@@ -282,6 +282,8 @@ src/
 ├── pages/
 │   ├── HomePage.tsx      — Default page (/), no nav bar: a numbered row per page (HOME_LINKS; phones: a chevron at the end of each; wide screens: centred between the top and the wordmark), then the wordmark at the bottom with the summary beside it (phones: wordmark and summary first). Going to or from it, the nav bar slides down (or up) in 0.4 s on a springy linear() curve; the rest of the page, the title included, switches at once (view transitions: `viewTransition` links, `view-transition-name` in index.css; off with reduced motion).
 │   ├── ExplorePage.tsx   — Graph (/graph): graph exploration via SQLite. Only person/group nodes. Albums filtered out.
+│   │                       ?expand=<mbid>,… (the Map's View in Graph; expandIdsFromParam, at most MAX_EXPAND 20): clears the
+│   │                       graph and expands those artists, all added at once so the view fits them; the IDs then leave the URL.
 │   ├── PlayPage.tsx      — Six Degrees game: BFS pathfinding, valid moves list with relationship labels,
 │   │                       undo, sorted by rel_type priority, par scoring, reveal shortest path.
 │   │                       Supports daily, random (from the list), custom (any two connected nodes), and shared (MBID URL) games.
@@ -305,11 +307,13 @@ src/
 │   │                       Doesn't wait for the download; returns nothing until the DB has loaded.
 │   ├── tieredGraphAccess.ts — Tiered GraphAccess: core sql.js → Postgres → MusicBrainz.
 │   │                       Async prepareArtists() prefetch + sync build() facade. Used by Connection + Concerts.
-│   ├── searchResolution.ts — Pure logic: resolve an Explore search by MBID (the artist last searched or picked) or by name.
+│   ├── searchResolution.ts — Pure logic: resolve an Explore search by MBID (the artist last searched or picked) or by name;
+│   │                       expandIdsFromParam reads a /graph?expand= link.
 │   └── AboutPage.tsx     — Project info, data source credits, GitHub link.
 │   └── ScenesPage.tsx     — Map (/map): the scenes from scripts/find_scenes.py on a
 │                            world map (scenes/world-low.svg, -high.svg zoomed in), a dot per city; an open city amid its scattered scenes,
 │                            named and joined to it by lines; era colours rose to maroon; land drawn as dots; pan/zoom/pinch; filters (text, city, decades) behind a filter button; ?scene=<id>.
+│                            A scene's panel ends in "View in Graph": /graph?expand=<its artists' MBIDs>.
 ├── components/
 │   ├── Chevron.tsx       — The design's row arrow (a 9x16 maroon chevron): on Connection's breakdown rows (22px after the score,
 │   │                       18px on phones; turns to point down while a row is open in place) and the phone home page's rows.
