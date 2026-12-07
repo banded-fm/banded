@@ -280,7 +280,7 @@ src/
 │   ├── marks.ts          — How each relationship is drawn (colour, width, dash) and the node inks; shared by GraphView and GraphLegend.
 │   └── SceneGraph.ts     — In-memory graph with dedup/merge, persistence, expanded tracking.
 ├── pages/
-│   ├── HomePage.tsx      — Default page (/), no nav bar: a numbered row per page (HOME_LINKS; wide screens: centred between the top and the wordmark), then the wordmark at the bottom with the summary beside it (phones: wordmark and summary first). Going to or from it, the nav bar slides down (or up) in 0.4 s on a springy linear() curve; the rest of the page, the title included, switches at once (view transitions: `viewTransition` links, `view-transition-name` in index.css; off with reduced motion).
+│   ├── HomePage.tsx      — Default page (/), no nav bar: a numbered row per page (HOME_LINKS; phones: a chevron at the end of each; wide screens: centred between the top and the wordmark), then the wordmark at the bottom with the summary beside it (phones: wordmark and summary first). Going to or from it, the nav bar slides down (or up) in 0.4 s on a springy linear() curve; the rest of the page, the title included, switches at once (view transitions: `viewTransition` links, `view-transition-name` in index.css; off with reduced motion).
 │   ├── ExplorePage.tsx   — Graph (/graph): graph exploration via SQLite. Only person/group nodes. Albums filtered out.
 │   ├── PlayPage.tsx      — Six Degrees game: BFS pathfinding, valid moves list with relationship labels,
 │   │                       undo, sorted by rel_type priority, par scoring, reveal shortest path.
@@ -311,6 +311,8 @@ src/
 │                            world map (scenes/world-low.svg, -high.svg zoomed in), a dot per city; an open city amid its scattered scenes,
 │                            named and joined to it by lines; era colours rose to maroon; land drawn as dots; pan/zoom/pinch; filters (text, city, decades) behind a filter button; ?scene=<id>.
 ├── components/
+│   ├── Chevron.tsx       — The design's row arrow (a 9x16 maroon chevron): on Connection's breakdown rows (22px after the score,
+│   │                       18px on phones; turns to point down while a row is open in place) and the phone home page's rows.
 │   ├── ArtistAutocomplete.tsx — Artist input + dropdown (keyboard, ARIA combobox, 44px rows on phones).
 │   │                       Used by SearchBar, Discover, Connection and Play's custom game.
 │   ├── Layout.tsx        — Shared nav bar: Graph (/graph), Map (/map), Connection (/connection), Upcoming (/upcoming), Play, About; the brand (the "banded" wordmark, src/assets/banded-logo.svg) links home; hidden on the home page. Pins SiteFooter under every page but Home (which puts it after its content) and About (which has the full credits).
