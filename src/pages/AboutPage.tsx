@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { SwissLine } from "../components/SwissLine";
 
 const MUSICBRAINZ = "https://musicbrainz.org";
@@ -5,8 +6,10 @@ const SETLISTFM = "https://www.setlist.fm";
 const SUPPORT = "support@banded.fm";
 const KOFI = "https://ko-fi.com/banded";
 
-/** A link in the page's text: other sites open in a new tab. */
-function A({ href, children }: { href: string; children: React.ReactNode }) {
+/** A link in the page's text: other sites open in a new tab. Shared with the Privacy page. */
+export function A({ href, children }: { href: string; children: React.ReactNode }) {
+  // A page of the site: moves there in the app (no reload)
+  if (href.startsWith("/")) return <Link to={href} style={styles.link}>{children}</Link>;
   const external = href.startsWith("http");
   return (
     <a href={href} style={styles.link} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
@@ -131,13 +134,17 @@ export function AboutPage() {
         <p style={styles.paragraph}>
           <A href={`mailto:${SUPPORT}`}>{SUPPORT}</A>
         </p>
+        <p style={styles.paragraph}>
+          No accounts, cookies or tracking: see <A href="/privacy">Privacy</A> for what Banded keeps and who it talks to.
+        </p>
         </section>
       </article>
     </div>
   );
 }
 
-const styles: Record<string, React.CSSProperties> = {
+/** The page's layout and type, shared with the Privacy page. */
+export const styles: Record<string, React.CSSProperties> = {
   container: {
     flex: 1,
     overflowY: "auto",

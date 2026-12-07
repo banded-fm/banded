@@ -6,6 +6,7 @@ import { PlayPage } from "./pages/PlayPage";
 import { DiscoverPage } from "./pages/DiscoverPage";
 import { SimilarityPage } from "./pages/SimilarityPage";
 import { AboutPage } from "./pages/AboutPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import { RouteError } from "./components/RouteError";
 import { isStaleFileError, reloadForNewVersion } from "./staleVersion";
 import { redirectLegacyHash } from "./legacyHash";
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
           // The Connection page was called Proximity (public/_redirects sends /proximity on with a 301 on Cloudflare)
           { path: "/proximity", element: <Navigate to="/connection" replace /> },
           { path: "/about", element: <AboutPage /> },
+          { path: "/privacy", element: <PrivacyPage /> },
           // Loaded on demand, with the map library. Its file missing (a deploy since this tab opened): reload once for
           // the new version, waiting meanwhile; past that, RouteError.
           {

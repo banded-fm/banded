@@ -13,6 +13,7 @@ Banded is built from MusicBrainz data dumps (artists, band membership, recording
 - [Upcoming](https://banded.fm/upcoming): enter a city, dates and artists you like; Banded lists upcoming concerts there, ranked by how close each headliner is to your artists.
 - [Play](https://banded.fm/play): Six Degrees of Music, a daily puzzle: connect two artists in as few steps as you can, one connection at a time. Custom puzzles can be made and shared by link.
 - [About](https://banded.fm/about): how it works and FAQs.
+- [Privacy](https://banded.fm/privacy): no accounts, cookies or tracking; what the site keeps in your browser and the services a visit uses.
 
 ## Notes
 

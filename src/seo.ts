@@ -43,6 +43,11 @@ export const PAGES: PageMeta[] = [
     description: "Six degrees of music: a daily puzzle. Connect two artists through a series of shared musicians in as few steps as you can, or make your own puzzle and share it.",
   },
   {
+    path: "/privacy",
+    title: "Privacy · Banded",
+    description: "Banded has no accounts, cookies or tracking: what it keeps in your browser, and the services a visit uses.",
+  },
+  {
     path: "/about",
     title: "About · Banded",
     description: "How Banded works: where its data comes from, how artists are connected and scored, and FAQs.",
