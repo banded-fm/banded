@@ -1,6 +1,6 @@
 /**
  * Download a large file in full, picking up where it left off when the
- * connection drops. On mobile data a ~72 MB download often breaks part way
+ * connection drops. On mobile data a ~40 MB download often breaks part way
  * (a weak signal, a cell handover, the browser pausing a background tab), and
  * a plain fetch() then fails with "Failed to fetch" and starts again from zero.
  * Here a dropped connection is retried with a Range request for the bytes still

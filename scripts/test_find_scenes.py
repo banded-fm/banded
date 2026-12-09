@@ -11,6 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 import find_scenes as fs  # noqa: E402
+import graph_schema  # noqa: E402
 
 pytest.importorskip("networkx")
 
@@ -38,6 +39,16 @@ def _band(prefix, area, genre, n=9):
     return nodes, edges
 
 
+def _nodes(conn, rows):
+    """(mbid, name, type, area, genres) rows into the graph."""
+    graph_schema.add_nodes(conn, ((m, name, typ, None, area, genres) for m, name, typ, area, genres in rows))
+
+
+def _edges(conn, rows):
+    """(source mbid, target mbid, rel_type, count) rows into the graph."""
+    graph_schema.add_edges(conn, rows)
+
+
 @pytest.fixture
 def conn(tmp_path):
     punk_n, punk_e = _band("p", "Los Angeles", 1)
@@ -60,15 +71,11 @@ def conn(tmp_path):
                               ("brit", "p3", "collaborated_with", 3), ("brit", "p4", "collaborated_with", 3),
                               ("split", "p0", "collaborated_with", 3), ("split", "sf", "collaborated_with", 3)]
     g = sqlite3.connect(tmp_path / "graph.db")
-    g.executescript("""
-        CREATE TABLE nodes (id TEXT PRIMARY KEY, name TEXT, type TEXT, disambiguation TEXT, area TEXT, genres TEXT);
-        CREATE TABLE edges (source TEXT, target TEXT, rel_type TEXT, count INTEGER);
-        CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
-        CREATE TABLE graph_meta (key TEXT PRIMARY KEY, value TEXT);
-        INSERT INTO graph_meta VALUES ('built_at', '2026-11-01');""")
+    graph_schema.create(g)
+    g.execute("INSERT INTO graph_meta VALUES ('built_at', '2026-11-01')")
     g.executemany("INSERT INTO genres VALUES (?, ?)", GENRES.items())
-    g.executemany("INSERT INTO nodes VALUES (?, ?, ?, NULL, ?, ?)", nodes)
-    g.executemany("INSERT INTO edges VALUES (?, ?, ?, ?)", edges)
+    _nodes(g, nodes)
+    _edges(g, edges)
     g.commit()
     yield g
     g.close()
@@ -152,7 +159,7 @@ def mbdump(tmp_path, conn):
     rows = []
     for m, name, aid in AREA_ARTISTS:
         rows.append("\t".join([str(len(rows) + 1), m, name, name] + [N] * 7 + [aid] + [N] * 5 + [N, N]))
-        conn.execute("INSERT INTO nodes VALUES (?, ?, 'group', NULL, ?, '1')", (m, name, dict((i, n) for i, n, _, _ in AREAS)[aid]))
+        _nodes(conn, [(m, name, "group", dict((i, n) for i, n, _, _ in AREAS)[aid], "1")])
     (d / "artist").write_text("\n".join(rows) + "\n")
     (d / "l_artist_artist").write_text("")
     return d
@@ -205,8 +212,8 @@ def test_radius_and_min_size(conn, shows_csv):
 
 def test_extra_area(conn, shows_csv):
     oc_n, oc_e = _band("o", "Orange County", 4)
-    conn.executemany("INSERT INTO nodes VALUES (?, ?, ?, NULL, ?, ?)", oc_n)
-    conn.executemany("INSERT INTO edges VALUES (?, ?, ?, ?)", oc_e)
+    _nodes(conn, oc_n)
+    _edges(conn, oc_e)
     assert len(_la(shows_csv, conn)["scenes"]) == 2
     assert "Los Angeles rock" in {s["name"] for s in _la(shows_csv, conn, extra_areas=("Orange County",))["scenes"]}
 
@@ -233,8 +240,8 @@ def test_nearby_towns_and_band_members(conn, shows_csv, mbdump):
     sf = fs.metro_for(shows, fs.find_city(shows, "San Francisco"))
     fs.assign_nearby(shows, [la, sf])
     assert ("riverside", "california", "united states") in la.nearby and not sf.nearby
-    conn.execute("INSERT INTO nodes VALUES ('drummer', 'Drummer', 'person', NULL, 'Warren', '1')")   # Ohio
-    conn.execute("INSERT INTO edges VALUES ('drummer', 'p0', 'member_of', NULL)")
+    _nodes(conn, [("drummer", "Drummer", "person", "Warren", "1")])   # Ohio
+    _edges(conn, [("drummer", "p0", "member_of", None)])
     graph = fs.load_graph(conn)
     r = fs.find(shows, graph, la, homes=fs.home_cities(shows, graph, areas))
     assert r["local_by"]["nearby"] == 2                 # River Band and Corona Band
@@ -244,12 +251,11 @@ def test_nearby_towns_and_band_members(conn, shows_csv, mbdump):
 
 def test_a_band_between_scenes_stays_with_the_stronger(conn, shows_csv):
     oc_n, oc_e = _band("o", "Los Angeles", 4)
-    conn.executemany("INSERT INTO nodes VALUES (?, ?, ?, NULL, ?, ?)", oc_n)
-    conn.executemany("INSERT INTO edges VALUES (?, ?, ?, ?)", oc_e)
+    _nodes(conn, oc_n)
+    _edges(conn, oc_e)
     # 4 of its 10 ties to the punks, 3 to the rock band, 3 to the rappers: under half, but the strongest
-    conn.execute("INSERT INTO nodes VALUES ('bridge', 'Bridge', 'group', NULL, 'Los Angeles', '1')")
-    conn.executemany("INSERT INTO edges VALUES (?, ?, 'collaborated_with', ?)",
-                     [("bridge", "p1", 3), ("bridge", "p2", 1), ("bridge", "o1", 3), ("bridge", "r1", 3)])
+    _nodes(conn, [("bridge", "Bridge", "group", "Los Angeles", "1")])
+    _edges(conn, [("bridge", t, "collaborated_with", c) for t, c in (("p1", 3), ("p2", 1), ("o1", 3), ("r1", 3))])
     scenes = _la(shows_csv, conn)["scenes"]
     assert [s["name"] for s in scenes if any(a["id"] == "bridge" for a in s["artists"])] == ["Los Angeles punk"]
 

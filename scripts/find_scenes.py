@@ -286,18 +286,34 @@ class Graph:
     nodes: dict                   # mbid -> (name, type, area, [genre ids])
     genre_name: dict
     built_at: str | None
+    number: dict = field(default_factory=dict)      # mbid -> its number in the file (edges hold numbers)
+    mbid: dict = field(default_factory=dict)        # number -> mbid
+    rel_name: dict = field(default_factory=dict)    # rel_types code -> name
+
+    def edges(self, where: str, mbids: list, times: int = 1):
+        """(source, target, rel_type, count) as MBIDs and type names, for the edges matching `where`, an SQL condition
+        whose {q} stands for the numbers of these artists (`times` times over). See graph_schema.py."""
+        ns = [self.number[m] for m in mbids if m in self.number]
+        if not ns:
+            return
+        q = ",".join("?" * len(ns))
+        for s, t, rel, count in self.conn.execute(
+                f"SELECT source, target, rel_type, count FROM edges WHERE {where.format(q=q)}", ns * times):
+            yield self.mbid[s], self.mbid[t], self.rel_name[rel], count
 
 
 def load_graph(conn: sqlite3.Connection) -> Graph:
-    nodes = {}
-    for mbid, name, typ, area, genres in conn.execute(
-            "SELECT id, name, type, area, genres FROM nodes WHERE type IN ('person', 'group')"):
+    nodes, number = {}, {}
+    for n, mbid, name, typ, area, genres in conn.execute(
+            "SELECT n, id, name, type, area, genres FROM nodes WHERE type IN ('person', 'group')"):
         nodes[mbid] = (name, typ, area or "", [int(x) for x in (genres or "").split(",") if x.strip()])
+        number[mbid] = n
     try:
         row = conn.execute("SELECT value FROM graph_meta WHERE key = 'built_at'").fetchone()
     except sqlite3.OperationalError:
         row = None
-    return Graph(conn, nodes, dict(conn.execute("SELECT id, name FROM genres")), row[0] if row else None)
+    return Graph(conn, nodes, dict(conn.execute("SELECT id, name FROM genres")), row[0] if row else None,
+                 number, {n: m for m, n in number.items()}, dict(conn.execute("SELECT code, name FROM rel_types")))
 
 
 def open_graph(path: Path) -> tuple[sqlite3.Connection, Path | None]:
@@ -872,10 +888,7 @@ def _adopted(graph: Graph, shows: Shows, metro: Metro, local: set, homes: dict, 
     ids = sorted(local)
     for i in range(0, len(ids), 500):
         chunk = ids[i:i + 500]
-        q = ",".join("?" * len(chunk))
-        for s, t, rel, count in graph.conn.execute(
-                f"SELECT source, target, rel_type, count FROM edges WHERE source IN ({q}) OR target IN ({q})",
-                chunk + chunk):
+        for s, t, rel, count in graph.edges("source IN ({q}) OR target IN ({q})", chunk, 2):
             for a, b in ((s, t), (t, s)):
                 if a in local and may_adopt(b):
                     to_local[b] += _tie(rel, count)
@@ -883,11 +896,8 @@ def _adopted(graph: Graph, shows: Shows, metro: Metro, local: set, homes: dict, 
     total: Counter = Counter()
     for i in range(0, len(cands), 500):
         chunk = cands[i:i + 500]
-        q = ",".join("?" * len(chunk))
         inside = set(chunk)
-        for s, t, rel, count in graph.conn.execute(
-                f"SELECT source, target, rel_type, count FROM edges WHERE source IN ({q}) OR target IN ({q})",
-                chunk + chunk):
+        for s, t, rel, count in graph.edges("source IN ({q}) OR target IN ({q})", chunk, 2):
             for a in {s, t} & inside:
                 total[a] += _tie(rel, count)
     return {m for m in cands if to_local[m] >= ADOPT_SHARE * total[m]}
@@ -900,9 +910,8 @@ def _members(graph: Graph, groups: set) -> set:
     rels = ",".join(f"'{r}'" for r in MEMBER_RELS)
     for i in range(0, len(ids), 500):
         chunk = ids[i:i + 500]
-        q = ",".join("?" * len(chunk))
-        for (m,) in graph.conn.execute(
-                f"SELECT source FROM edges WHERE rel_type IN ({rels}) AND target IN ({q})", chunk):
+        for m, _, _, _ in graph.edges(
+                f"rel_type IN (SELECT code FROM rel_types WHERE name IN ({rels})) AND target IN ({{q}})", chunk):
             if m in graph.nodes and graph.nodes[m][1] == "person":
                 out.add(m)
     return out
@@ -968,9 +977,7 @@ def find(shows: Shows, graph: Graph, metro: Metro, extra_areas: tuple[str, ...] 
     ids = sorted(local)
     for i in range(0, len(ids), 500):
         chunk = ids[i:i + 500]
-        q = ",".join("?" * len(chunk))
-        for s, t, rel, count in graph.conn.execute(
-                f"SELECT source, target, rel_type, count FROM edges WHERE source IN ({q})", chunk):
+        for s, t, rel, count in graph.edges("source IN ({q})", chunk):
             if t in local:
                 link(s, t, _tie(rel, count))
     shared = Counter()

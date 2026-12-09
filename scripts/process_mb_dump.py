@@ -902,20 +902,11 @@ def build_graph(
     Write the browser SQLite graph: reachable artists, band edges between them,
     and collaborations where both artists are reachable.
 
-    Schema:
-        nodes(id TEXT PRIMARY KEY, name TEXT, type TEXT, disambiguation TEXT, area TEXT, genres TEXT)
-            type: "person", "group"; disambiguation/area NULL when MusicBrainz has none
-            genres: genre ids, most voted first ("12,45,301"); NULL when none
-        genres(id INTEGER PRIMARY KEY, name TEXT): the genres the nodes use
-        edges(source TEXT, target TEXT, rel_type TEXT, count INTEGER)
-            rel_type: "member_of", "former_member_of", "support_musician",
-                      "collaborated_with", "produced_for" (credited artist -> album artist)
-            count: song credits for collaborated_with / produced_for; NULL for band edges
-                   (add_concertdb_edges.py sets it to the number of shows for opened_for)
-        graph_meta(key TEXT PRIMARY KEY, value TEXT)
-        + indexes
+    Schema: graph_schema.py (edges between artist numbers, not MBIDs). produced_for goes credited artist ->
+    album artist; add_concertdb_edges.py adds opened_for.
     """
     import sqlite3
+    import graph_schema
 
     print(f"Building graph: {len(reachable_gids)} artists...")
     if output_path.exists():
@@ -923,12 +914,7 @@ def build_graph(
     conn = sqlite3.connect(str(output_path))
     cur = conn.cursor()
     cur.execute("PRAGMA synchronous=OFF")
-    cur.execute("CREATE TABLE nodes (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,"
-                " disambiguation TEXT, area TEXT, genres TEXT)")
-    cur.execute("CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
-    cur.execute("CREATE TABLE edges (source TEXT NOT NULL, target TEXT NOT NULL, rel_type TEXT NOT NULL,"
-                " count INTEGER)")
-    cur.execute("CREATE TABLE graph_meta (key TEXT PRIMARY KEY, value TEXT)")
+    graph_schema.create(conn)
 
     used: set[int] = set()
 
@@ -941,28 +927,20 @@ def build_graph(
                 yield (d["gid"], d["name"], node_type(d["type"]), d["disambiguation"], d["area"],
                        ",".join(map(str, ids)) if ids else None)
 
-    cur.executemany(
-        "INSERT OR IGNORE INTO nodes (id, name, type, disambiguation, area, genres) VALUES (?, ?, ?, ?, ?, ?)",
-        node_rows())
+    graph_schema.add_nodes(conn, node_rows())
     node_count = cur.execute("SELECT COUNT(*) FROM nodes").fetchone()[0]
     if genres:
         cur.executemany("INSERT INTO genres (id, name) VALUES (?, ?)",
                         ((i, genres[i - 1]) for i in sorted(used)))
 
-    cur.executemany("INSERT INTO edges (source, target, rel_type) VALUES (?, ?, ?)",
-                    band_edges(relationships, artists, reachable_gids))
-    cur.executemany("INSERT INTO edges (source, target, rel_type, count) VALUES (?, ?, ?, ?)",
-                    ((a, b, rel, n) for (a, b, rel), n in collaborations.items()
-                     if a in reachable_gids and b in reachable_gids))
+    graph_schema.add_edges(conn, ((a, b, rel, None) for a, b, rel in band_edges(relationships, artists, reachable_gids)))
+    graph_schema.add_edges(conn, ((a, b, rel, n) for (a, b, rel), n in collaborations.items()
+                                  if a in reachable_gids and b in reachable_gids))
     edge_count = cur.execute("SELECT COUNT(*) FROM edges").fetchone()[0]
     cur.executemany("INSERT INTO graph_meta (key, value) VALUES (?, ?)", (meta or {}).items())
 
     print("  Creating indexes...")
-    cur.execute("CREATE INDEX idx_edges_source ON edges(source)")
-    cur.execute("CREATE INDEX idx_edges_target ON edges(target)")
-    cur.execute("CREATE INDEX idx_edges_rel_type ON edges(rel_type)")
-    cur.execute("CREATE INDEX idx_nodes_name ON nodes(name COLLATE NOCASE)")
-    cur.execute("CREATE INDEX idx_nodes_type ON nodes(type)")
+    graph_schema.index(conn)
     conn.commit()
     conn.execute("VACUUM")
     conn.close()

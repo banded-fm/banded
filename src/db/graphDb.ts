@@ -22,6 +22,29 @@ let db: DB | null = null;
 let loadingPromise: Promise<DB> | null = null;
 
 /**
+ * Which format the loaded graph is in. Since December 2026 edges hold artist numbers and type codes
+ * (scripts/graph_schema.py: `slim`); before, they held MBIDs and type names. Both are read, so an older file (a
+ * cached copy, or a rollback on the CDN) still works. `count`: whether edges have their count column (very old
+ * graphs don't).
+ */
+let format = { slim: true, count: true };
+
+function formatOf(instance: DB): typeof format {
+  const has = (sql: string) => instance.exec(sql).length > 0;
+  return {
+    slim: has("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'rel_types'"),
+    count: instance.exec("PRAGMA table_info(edges)")[0]?.values.some((r) => r[1] === "count") ?? false,
+  };
+}
+
+/** Use this graph (tests: a database built in memory, in either format). */
+export function useGraphDb(instance: DB): void {
+  format = formatOf(instance);
+  db = instance;
+  nameIndex = null;
+}
+
+/**
  * Load the SQLite database from the public directory.
  * Returns the same instance if already loaded.
  */
@@ -85,10 +108,8 @@ export async function getDb(): Promise<DB> {
       bytes = new Uint8Array(await new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
     }
 
-    const instance = new SQL.Database(bytes);
-    db = instance as unknown as DB;
-    nameIndex = null;
-    return db;
+    useGraphDb(new SQL.Database(bytes) as unknown as DB);
+    return db!;
   })();
 
   // Let a later call retry after a failed download instead of reusing the rejection.
@@ -122,12 +143,6 @@ export interface NodeRecord {
   id: string;
   name: string;
   type: string;
-}
-
-export interface EdgeRecord {
-  source: string;
-  target: string;
-  rel_type: string;
 }
 
 /**
@@ -209,6 +224,21 @@ export function findNodeById(id: string): NodeRecord | null {
 
 type Statement = ReturnType<DB["prepare"]>;
 
+/**
+ * An artist's edges on one side (`from`: the artist is the source or the target): for each, these columns of the
+ * artist at the other end, the edge's type name and its count. The artist is looked up by MBID, the one parameter.
+ * In the current format edges hold artist numbers and type codes (scripts/graph_schema.py), joined back here.
+ */
+function edgeQuery(columns: Array<"id" | "name" | "type" | "rel" | "count">, other: "source" | "target", from: "source" | "target"): string {
+  const col = { id: "n.id", name: "n.name", type: "n.type", rel: format.slim ? "r.name" : "e.rel_type",
+                count: format.count ? "e.count" : "NULL" };
+  const select = columns.map((c) => col[c]).join(", ");
+  return format.slim
+    ? `SELECT ${select} FROM edges e JOIN nodes n ON n.n = e.${other} JOIN rel_types r ON r.code = e.rel_type ` +
+      `WHERE e.${from} = (SELECT n FROM nodes WHERE id = ?)`
+    : `SELECT ${select} FROM edges e JOIN nodes n ON n.id = e.${other} WHERE e.${from} = ?`;
+}
+
 /** Per-type link counts ("<id>|<rel_type>" -> count), worked out once per loaded DB and set of types. */
 let relDegrees: { db: DB; key: string; counts: Map<string, number> } | null = null;
 
@@ -223,8 +253,15 @@ export function getRelDegree(nodeId: string, relType: string, types: string[]): 
   if (relDegrees?.db !== db || relDegrees.key !== key) {
     const counts = new Map<string, number>();
     const marks = types.map(() => "?").join(",");
-    const rows = db.exec(
-      `SELECT id, rel_type, COUNT(*) FROM (` +
+    // The current format's edges hold artist numbers and type codes (scripts/graph_schema.py): back to MBIDs and
+    // type names. The older one holds those already.
+    const codes = `SELECT code FROM rel_types WHERE name IN (${marks})`;
+    const rows = db.exec(format.slim
+      ? `SELECT nd.id, r.name, COUNT(*) FROM (` +
+        `SELECT source AS n, rel_type FROM edges WHERE rel_type IN (${codes}) ` +
+        `UNION ALL SELECT target AS n, rel_type FROM edges WHERE rel_type IN (${codes})` +
+        `) x JOIN nodes nd ON nd.n = x.n JOIN rel_types r ON r.code = x.rel_type GROUP BY x.n, x.rel_type`
+      : `SELECT id, rel_type, COUNT(*) FROM (` +
         `SELECT source AS id, rel_type FROM edges WHERE rel_type IN (${marks}) ` +
         `UNION ALL SELECT target AS id, rel_type FROM edges WHERE rel_type IN (${marks})` +
         `) GROUP BY id, rel_type`,
@@ -251,13 +288,11 @@ export function getNeighbors(
 ): Array<{ node: NodeRecord; relType: string; outgoing: boolean; count?: number }> {
   if (!db) return [];
   if (neighborStatements?.db !== db) {
-    const hasCount = db.exec("PRAGMA table_info(edges)")[0]?.values.some((r) => r[1] === "count") ?? false;
-    const count = hasCount ? "e.count" : "NULL";
     neighborStatements = {
       db,
       // Edges where this node is the source / the target
-      out: db.prepare(`SELECT n.id, n.name, n.type, e.rel_type, ${count} FROM edges e JOIN nodes n ON n.id = e.target WHERE e.source = ?`),
-      in: db.prepare(`SELECT n.id, n.name, n.type, e.rel_type, ${count} FROM edges e JOIN nodes n ON n.id = e.source WHERE e.target = ?`),
+      out: db.prepare(edgeQuery(["id", "name", "type", "rel", "count"], "target", "source")),
+      in: db.prepare(edgeQuery(["id", "name", "type", "rel", "count"], "source", "target")),
     };
   }
 
@@ -337,70 +372,29 @@ export function bfsShortestPath(startId: string, endId: string, maxDepth = 10, a
   return null;
 }
 
-/**
- * Get neighbor IDs only (faster than full node lookup, for BFS).
- * Skips album nodes with more than MAX_ALBUM_DEGREE connections (likely compilations).
- */
-const MAX_ALBUM_DEGREE = 25;
-const albumDegreeCache = new Map<string, number>();
+/** getNeighborIds' two queries, prepared once per loaded DB (a search calls it for thousands of artists). */
+let neighborIdStatements: { db: DB; out: Statement; in: Statement } | null = null;
 
-function getAlbumDegree(nodeId: string): number {
-  const cached = albumDegreeCache.get(nodeId);
-  if (cached !== undefined) return cached;
-  if (!db) return 0;
-
-  const result = db.exec(
-    "SELECT COUNT(*) FROM edges WHERE target = ? OR source = ?",
-    [nodeId, nodeId]
-  );
-  const count = result.length > 0 ? (result[0]!.values[0]![0] as number) : 0;
-  albumDegreeCache.set(nodeId, count);
-  return count;
-}
-
-function isCompilation(nodeId: string): boolean {
-  if (!db) return false;
-  // Check if it's an album node
-  const stmt = db.prepare("SELECT type FROM nodes WHERE id = ?");
-  stmt.bind([nodeId]);
-  let nodeType = "";
-  if (stmt.step()) {
-    nodeType = stmt.get()[0] as string;
-  }
-  stmt.free();
-
-  if (nodeType !== "album") return false;
-  return getAlbumDegree(nodeId) > MAX_ALBUM_DEGREE;
-}
-
+/** The artists linked to this one, either way (for BFS): optionally only through these relationship types. */
 function getNeighborIds(nodeId: string, allowedRelTypes?: Set<string>): string[] {
   if (!db) return [];
+  if (neighborIdStatements?.db !== db) {
+    neighborIdStatements = {
+      db,
+      out: db.prepare(edgeQuery(["id", "rel"], "target", "source")),
+      in: db.prepare(edgeQuery(["id", "rel"], "source", "target")),
+    };
+  }
   const ids: string[] = [];
-
-  const stmt1 = db.prepare("SELECT target, rel_type FROM edges WHERE source = ?");
-  stmt1.bind([nodeId]);
-  while (stmt1.step()) {
-    const id = stmt1.get()[0] as string;
-    const relType = stmt1.get()[1] as string;
-    if (allowedRelTypes && !allowedRelTypes.has(relType)) continue;
-    if (!isCompilation(id)) {
-      ids.push(id);
+  for (const stmt of [neighborIdStatements.out, neighborIdStatements.in]) {
+    stmt.bind([nodeId]);
+    while (stmt.step()) {
+      const row = stmt.get();
+      if (allowedRelTypes && !allowedRelTypes.has(row[1] as string)) continue;
+      ids.push(row[0] as string);
     }
+    stmt.reset();
   }
-  stmt1.free();
-
-  const stmt2 = db.prepare("SELECT source, rel_type FROM edges WHERE target = ?");
-  stmt2.bind([nodeId]);
-  while (stmt2.step()) {
-    const id = stmt2.get()[0] as string;
-    const relType = stmt2.get()[1] as string;
-    if (allowedRelTypes && !allowedRelTypes.has(relType)) continue;
-    if (!isCompilation(id)) {
-      ids.push(id);
-    }
-  }
-  stmt2.free();
-
   return ids;
 }
 
