@@ -136,16 +136,24 @@ The list is longer than it needs to be so that it can be edited safely:
 
 ## Limits and next steps
 
-- **Data snapshot:** fame is a November 2026 Wikidata snapshot, and the graph is the
-  October 2026 MusicBrainz build with placeholder artists removed. Puzzles don't change
-  when the graph is rebuilt. A rebuild can shorten a connection, and then par would
-  be one higher than the best route.
+- **Data snapshot:** the schedule was made from the October 2026 MusicBrainz build and a
+  November 2026 Wikidata snapshot. It was refreshed on 9 December 2026 against the
+  5 December 2026 dump and banded-data's opener links (28,123, up from 6,527), keeping
+  every day's pair: 75 pairs no longer had a known path of 3–5 hops and were replaced in
+  place, 69 got a shorter par and 97 a different path of the same length. Openers make
+  many connections shorter: 4-hop days went from 139 to 68, and the one 5-hop day is gone. Puzzles don't change
+  on their own when the graph is rebuilt: `npm run update-puzzles` refreshes them (see
+  Regenerating).
 - **Endpoints:** they are still the 148 curated artists. These are very central, so
   4–5 hop puzzles are rare. Drawing endpoints from all 18,389 known artists would give
   more variety, harder puzzles and many more years of them.
 - **No player data yet:** "good" is measured, not tested on players. Feedback after
   each puzzle (thumbs up or down) would let the list improve.
-- **Regenerating:** the analysis scripts live outside the repo, in the session's
-  `cdb-transfer/game` and `cdb-transfer/daily` folders. To regenerate with a new graph,
-  turn `gen_puzzles.py` into `scripts/generate_puzzles.py`. It needs the cleaned
-  `graph.db` and a fresh Wikidata sitelinks lookup, which takes about 20 minutes.
+- **Regenerating:** `scripts/generate_puzzles.py`. After a graph rebuild,
+  `npm run update-puzzles` (part of `npm run regen-graph`) keeps the schedule and refreshes
+  it: every day keeps its pair, its par path is worked out again on the new graph, and a
+  pair with no known path of 3–5 hops left is replaced in the same place by the best
+  unused puzzle. It prints each change. `--new` makes a whole new schedule. Fame
+  (Wikidata sitelinks) is cached in `scripts/data/fame.json`; `--fetch` asks Wikidata only
+  about artists it doesn't have yet (about 20 minutes the first time). From the same graph
+  and fame, `--new` reproduces the original list exactly.

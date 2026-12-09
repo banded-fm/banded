@@ -37,6 +37,17 @@ one MusicBrainz API request, cached in `scripts/data/genres.txt`. A genre's id
 is its position in that list, so rebuild the graph and re-seed Postgres
 together after deleting the cached list.
 
+## generate_puzzles.py
+
+The daily Six Degrees puzzles (`src/game/puzzles.json`; see `src/game/PUZZLES.md`).
+
+```bash
+npm run update-puzzles                        # after a rebuild: keep the schedule, refresh par paths (prints changes)
+python3 scripts/generate_puzzles.py --new     # a whole new three-year schedule
+```
+
+`npm run regen-graph` runs it after the graph and its opener edges are rebuilt.
+
 ## add_concertdb_edges.py
 
 Adds "opened for" edges (opener → headliner, `rel_type = 'opened_for'`) to

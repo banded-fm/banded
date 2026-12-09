@@ -185,16 +185,18 @@ def download_dump_tables(dump_url: str):
                 raise RuntimeError("zstd decompression failed. Install with: brew install zstd")
         tar_path = tar_path_plain
 
-    if str(tar_path).endswith(".tar.bz2"):
-        open_mode = "r:bz2"
-    else:
-        open_mode = "r:"
-
+    # One streamed pass, stopping once the tables are out: listing the members first (getmembers) would read the
+    # whole archive twice, and a .tar.bz2 of ~8 GB takes a long time to decompress.
+    open_mode = "r|bz2" if str(tar_path).endswith(".tar.bz2") else "r|"
+    todo = set(missing)
     with tarfile.open(tar_path, open_mode) as tar:
-        for member in tar.getmembers():
-            if member.name in missing:
+        for member in tar:
+            if member.name in todo:
                 print(f"  Extracting: {member.name}")
                 tar.extract(member, DATA_DIR)
+                todo.discard(member.name)
+                if not todo:
+                    break
 
     # Verify all extracted
     still_missing = [t for t in tables_needed if not (DATA_DIR / t).exists()]
