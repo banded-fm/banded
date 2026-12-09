@@ -14,7 +14,10 @@ Writes:
   relationships  — band relationships between them (member_of, former_member_of,
                    support_musician), and collaborations from each reachable
                    artist to the artists whose records they produced or performed
-                   on (produced_for, collaborated_with; `count` = song credits)
+                   on (produced_for, collaborated_with; `count` = song credits), and
+                   opener -> headliner from the banded-data ledger (opened_for; `count` =
+                   shows; the pairs add_concertdb_edges.py adds to the browser graph).
+                   Opener links the ledger no longer has are deleted.
 
 No album table and no per-album credit rows (migration 005 removes the old ones).
 
@@ -37,15 +40,22 @@ except ImportError:
 
 sys.path.insert(0, str(Path(__file__).parent))
 import process_mb_dump as mb  # noqa: E402
+import add_concertdb_edges as cdb  # noqa: E402
 
 BATCH_SIZE = 5000
+OPENER_MIN_CONF = 0.4   # as add_concertdb_edges.py's default
 
 # Needs migrations 004 (artists.area) and 006 (genres, artists.genre_ids).
+# A row is only rewritten when something in it changed: Postgres keeps the old copy of every updated row until it's
+# vacuumed, so rewriting all ~1M unchanged rows on a re-seed could briefly double the tables (the plan has 500 MB).
 ARTIST_UPSERT = (
     "INSERT INTO artists (mbid, name, type, disambiguation, country, area, genre_ids) VALUES %s "
     "ON CONFLICT (mbid) DO UPDATE SET name=EXCLUDED.name, type=EXCLUDED.type, "
     "disambiguation=EXCLUDED.disambiguation, country=EXCLUDED.country, area=EXCLUDED.area, "
-    "genre_ids=EXCLUDED.genre_ids"
+    "genre_ids=EXCLUDED.genre_ids "
+    "WHERE (artists.name, artists.type, artists.disambiguation, artists.country, artists.area, artists.genre_ids) "
+    "IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.type, EXCLUDED.disambiguation, EXCLUDED.country, EXCLUDED.area, "
+    "EXCLUDED.genre_ids)"
 )
 GENRE_INSERT = "INSERT INTO genres (id, name) VALUES %s"
 
@@ -55,7 +65,8 @@ def artist_row(d: dict) -> tuple:
             d.get("genres") or None)     # NULL, not an empty array, for no genres
 REL_UPSERT = (
     "INSERT INTO relationships (source_id, target_id, rel_type, count) VALUES %s "
-    "ON CONFLICT (source_id, target_id, rel_type) DO UPDATE SET count=EXCLUDED.count"
+    "ON CONFLICT (source_id, target_id, rel_type) DO UPDATE SET count=EXCLUDED.count "
+    "WHERE relationships.count IS DISTINCT FROM EXCLUDED.count"   # only changed rows (see ARTIST_UPSERT)
 )
 
 
@@ -119,8 +130,17 @@ def main():
     kept = {k: n for k, n in collaborations.items()
             if k[0] in reachable and (k not in shared_only or k[1] in reachable or k[1] in owners)}
     by_gid = {d["gid"]: d for d in artists.values()}
+
+    # Opener -> headliner pairs from the banded-data ledger, as the browser graph has them; acts not seeded otherwise
+    # are added as artists (from the dump when it has them).
+    ledger = cdb.DEFAULT_LEDGER
+    openers, acts = cdb.read_pairs(ledger, OPENER_MIN_CONF) if ledger.exists() else ([], {})
+    opening_acts = sorted({a for p in openers for a in p[:2]} - reachable - owners)
+    if not ledger.exists():
+        print(f"\nNo banded-data ledger at {ledger}: no opener links")
+
     names = mb.genre_names()
-    used = sorted({i for g in reachable | owners if g in by_gid for i in by_gid[g].get("genres") or ()})
+    used = sorted({i for g in reachable | owners | set(opening_acts) if g in by_gid for i in by_gid[g].get("genres") or ()})
     print("\nSeeding genres...")
     if conn is not None:
         conn.cursor().execute("DELETE FROM genres")   # ids follow MusicBrainz's list: replace, same transaction
@@ -139,6 +159,23 @@ def main():
     print("\nSeeding collaborations...")
     insert(conn, ARTIST_UPSERT, (artist_row(by_gid[g]) for g in owners), "record artists outside the graph")
     insert(conn, REL_UPSERT, ((a, b, rel, n) for (a, b, rel), n in kept.items()), "collaborations")
+
+    if openers:
+        print("\nSeeding opener links (banded-data)...")
+        insert(conn, ARTIST_UPSERT,
+               (artist_row(by_gid[g]) if g in by_gid else
+                (g, acts[g][0], cdb.node_type(acts[g][1]), acts[g][2], None, None, None) for g in opening_acts),
+               "opening acts outside the graph")
+        insert(conn, REL_UPSERT, ((o, h, "opened_for", n) for o, h, n in openers), "opener links")
+        if conn is not None:
+            cur = conn.cursor()
+            cur.execute("CREATE TEMP TABLE current_openers (source_id TEXT, target_id TEXT)")
+            execute_values(cur, "INSERT INTO current_openers VALUES %s", [(o, h) for o, h, _ in openers])
+            cur.execute("DELETE FROM relationships r WHERE r.rel_type = 'opened_for' AND NOT EXISTS ("
+                        "SELECT 1 FROM current_openers c WHERE c.source_id = r.source_id AND c.target_id = r.target_id)")
+            print(f"  Removed {cur.rowcount} opener links the ledger no longer has")
+            cur.execute("DROP TABLE current_openers")
+            conn.commit()
 
     if conn:
         conn.close()
