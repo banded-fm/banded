@@ -34,7 +34,7 @@ Data pipeline (offline, run manually):
         → SQLite database: nodes (persons, groups) + edges + graph_meta
         → If graph.db.gz > 74 MB: rebuilt with one hop fewer around banded-data's
           artists until it fits (Supabase keeps the full set)
-        → Output: public/graph.db.gz (~72MB, committed to repo; also uploaded to R2 for Cloudflare)
+        → Output: public/graph.db.gz (~40MB, committed to repo; also uploaded to R2 for Cloudflare)
         → seed_supabase.py writes the same artists and edges (uncut) to Postgres
     banded-data ledger (~/banded-data/data/ledger.sqlite, read-only)
         → scripts/add_concertdb_edges.py adds opener → headliner "opened_for" edges
@@ -251,7 +251,9 @@ Discover (upcoming concert recommendations, streamed: concertSearch.ts streamCon
 src/
 ├── db/
 │   ├── graphDb.ts        — sql.js wrapper: load DB, BFS (with rel_type filter), neighbor queries, search.
-│   │                       Runtime compilation filter (>25 degree albums skipped).
+│   │                       Edges hold artist numbers and type codes (scripts/graph_schema.py); queries join
+│   │                       back to MBIDs and type names. Reads the older format (MBIDs in edges) too,
+│   │                       so a cached older file still works (useGraphDb; tested in graphFormats.test.ts).
 │   │                       Auto-detects gzip and decompresses if browser didn't.
 │   │                       preloadDb() starts the background download; a failed load can be retried.
 │   │                       searchArtists() ranks name matches, ignoring case and accents (an
@@ -421,7 +423,7 @@ docs/
 └── SPACE_SAVING.md       — Ideas for reducing database storage if needed.
 
 public/
-├── graph.db.gz           — Precomputed SQLite graph (committed, ~49MB).
+├── graph.db.gz           — Precomputed SQLite graph (committed, ~40MB).
 ├── favicon.ico / favicon.svg / apple-touch-icon.png — the "dd" mark: ICO (16, 32, 48 px), square SVG, 180 px PNG on paper for iOS.
 ├── .assetsignore         — Keeps graph.db.gz out of the Cloudflare upload (25 MiB asset cap).
 ├── _redirects            — Cloudflare redirects: /proximity → /connection (301; the page was called Proximity).
@@ -440,7 +442,8 @@ CONTRIBUTING.md           — Setup, checks, PR workflow, the CLA and license fo
 
 ```sql
 CREATE TABLE nodes (
-    id TEXT PRIMARY KEY,    -- MusicBrainz GID
+    n INTEGER PRIMARY KEY,  -- the artist's number in this file (edges use it)
+    id TEXT NOT NULL UNIQUE, -- MusicBrainz ID
     name TEXT NOT NULL,
     type TEXT NOT NULL,     -- "person", "group"
     disambiguation TEXT,    -- MusicBrainz comment, e.g. "US garage rock band" (~36% of artists)
@@ -452,14 +455,20 @@ CREATE TABLE nodes (
 -- the top 3 plus any tied with the third (process_mb_dump.py pick_genres).
 CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
 
+-- The relationship types, numbered (scripts/graph_schema.py REL_TYPES): 0 "member_of",
+-- 1 "former_member_of", 2 "support_musician", 3 "collaborated_with" / 4 "produced_for" (source sang/played
+-- on, or produced, target's records), 5 "opened_for" (source opened for target; banded-data)
+CREATE TABLE rel_types (code INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+
+-- Edges between artists' numbers (nodes.n), not their MBIDs: an MBID is 36 characters, stored three times per
+-- edge (the table and its two indexes), and gzip can't shrink random IDs much. This took the download from
+-- 71.7 MB to 40.3 MB (December 2026).
 CREATE TABLE edges (
-    source TEXT NOT NULL,
-    target TEXT NOT NULL,
-    rel_type TEXT NOT NULL, -- "member_of", "former_member_of", "support_musician",
-                            -- "collaborated_with" / "produced_for" (source sang/played on, or produced,
-                            --   target's records), "opened_for" (source opened for target; banded-data)
-    count INTEGER           -- how often: song credits (collaborated_with / produced_for), shows
-                            --   (opened_for); NULL for band edges and in graphs built before it
+    source INTEGER NOT NULL,   -- nodes.n
+    target INTEGER NOT NULL,   -- nodes.n
+    rel_type INTEGER NOT NULL, -- rel_types.code
+    count INTEGER              -- how often: song credits (collaborated_with / produced_for), shows
+                               --   (opened_for); NULL for band edges
 );
 
 CREATE TABLE graph_meta (key TEXT PRIMARY KEY, value TEXT);   -- build info: dump, seeds, hops; opened_for counts
@@ -477,7 +486,7 @@ CREATE TABLE graph_meta_added_nodes (value TEXT PRIMARY KEY); -- acts it added (
 
 ## Key design decisions
 
-- **SQLite in browser**: Precomputed graph loaded via sql.js WASM. ~72MB download (gzipped, kept under 74MB; loaded in the background, and resumed with Range requests when a mobile connection drops: `db/download.ts`), instant queries.
+- **SQLite in browser**: Precomputed graph loaded via sql.js WASM. ~40MB download (gzipped, kept under 74MB; loaded in the background, and resumed with Range requests when a mobile connection drops: `db/download.ts`), instant queries.
 - **Lazy graph loading**: Pages never wait for the graph download. It starts in the background after the first render (`preloadDb()` in `main.tsx`), and until it finishes `graphSource.ts` and the tiered access answer from Postgres `graph-neighbors`, which holds every artist. After it finishes they still ask Postgres for an artist the browser graph doesn't have (it's cut to fit the download), so Explore and Discover find e.g. Zach Bryan whether or not the download has finished. An artist Postgres doesn't have either comes live from MusicBrainz (`api/musicbrainzSubgraph.ts`, shared with the tiered access), so anything the search dropdown offers can be explored. Those requests pass `log=0`, so nothing is added to `search_misses` while the graph is downloading. Postgres only returns 1-hop neighborhoods, so Connection scores computed before the download finishes can be less precise. Play renders immediately too: today's puzzle, a random puzzle and any listed puzzle (including a shared one) show their start, end and par at once from puzzles.json, a saved game comes back in full, and a shared custom game shows its start and end when they are curated artists; the moves come from Postgres until it arrives (`game/walk.ts`), so only a new custom game's path waits for the graph.
 - **Gzip auto-detection**: Checks first 2 bytes for gzip magic number (1f 8b). Decompresses manually if browser didn't (GitHub Pages). Skips if Vite already decompressed (Content-Encoding: gzip).
 - **Game restricted to band relationships**: BFS and valid moves only use member_of, former_member_of, support_musician. Collaborations and opened_for are not used in gameplay (too loose a tie for the puzzle).

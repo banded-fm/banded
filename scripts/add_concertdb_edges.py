@@ -4,7 +4,7 @@
 Reads the banded-data ledger (https://github.com/banded-fm/banded-data)
 directly and adds one edge per (opener, headliner) pair to public/graph.db.gz:
 
-    edges(source = opener MBID, target = headliner MBID, rel_type = 'opened_for')
+    edges(source = opener, target = headliner, rel_type = 'opened_for'; see graph_schema.py)
 
 Pairs are what `concertdb export --musicbrainz-only` exports: both acts matched to
 MusicBrainz, not a festival, not cancelled or postponed, both billings at or above
@@ -31,6 +31,9 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import graph_schema  # noqa: E402
 
 REL_TYPE = "opened_for"
 DEFAULT_LEDGER = Path(os.environ.get("CONCERTDB_LEDGER")
@@ -81,28 +84,21 @@ def read_pairs(ledger: Path, min_conf: float) -> tuple[list[tuple], dict[str, tu
 def add_edges(graph_db: Path, pairs: list[tuple], acts: dict[str, tuple], ledger: Path) -> dict:
     conn = sqlite3.connect(graph_db)
     try:
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(nodes)")}
-        removed = conn.execute("DELETE FROM edges WHERE rel_type = ?", (REL_TYPE,)).rowcount
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'rel_types'").fetchone():
+            raise SystemExit(f"{graph_db} is in the old format (MBIDs in edges): rebuild it with process_mb_dump.py")
+        removed = conn.execute("DELETE FROM edges WHERE rel_type = (SELECT code FROM rel_types WHERE name = ?)",
+                               (REL_TYPE,)).rowcount
         if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'graph_meta_added_nodes'").fetchone():
             # Acts an earlier run added: dropped, then added again below if still needed.
             conn.execute("DELETE FROM nodes WHERE id IN (SELECT value FROM graph_meta_added_nodes)"
-                         " AND id NOT IN (SELECT source FROM edges) AND id NOT IN (SELECT target FROM edges)")
+                         " AND n NOT IN (SELECT source FROM edges) AND n NOT IN (SELECT target FROM edges)")
         have = {r[0] for r in conn.execute("SELECT id FROM nodes")}
 
         missing = sorted({a for p in pairs for a in p[:2]} - have)
-        for mbid in missing:
-            name, typ, disamb = acts[mbid]
-            if "disambiguation" in cols:
-                conn.execute("INSERT INTO nodes (id, name, type, disambiguation) VALUES (?, ?, ?, ?)",
-                             (mbid, name, node_type(typ), disamb))
-            else:
-                conn.execute("INSERT INTO nodes (id, name, type) VALUES (?, ?, ?)", (mbid, name, node_type(typ)))
-        # count = shows the opener played before that headliner (graphs built before the
-        # count column get it added here; their other edges' counts stay NULL).
-        if "count" not in {r[1] for r in conn.execute("PRAGMA table_info(edges)")}:
-            conn.execute("ALTER TABLE edges ADD COLUMN count INTEGER")
-        conn.executemany("INSERT INTO edges (source, target, rel_type, count) VALUES (?, ?, ?, ?)",
-                         [(o, h, REL_TYPE, n) for o, h, n in pairs])
+        graph_schema.add_nodes(conn, ((mbid, acts[mbid][0], node_type(acts[mbid][1]), acts[mbid][2], None, None)
+                                      for mbid in missing))
+        # count = shows the opener played before that headliner
+        graph_schema.add_edges(conn, [(o, h, REL_TYPE, n) for o, h, n in pairs])
 
         # Remember which nodes came from the ledger (so a re-run can drop stale ones), and when.
         conn.execute("DROP TABLE IF EXISTS graph_meta_added_nodes")

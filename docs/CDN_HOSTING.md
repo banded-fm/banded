@@ -122,7 +122,10 @@ gzip/decompression surprises — commits `a2b9bd0` and `987afac`.)
 ## Refreshing after a graph regen
 
 After re-running `scripts/process_mb_dump.py`, re-upload the new `graph.db.gz`
-to the bucket (overwrite the object). Two npm scripts automate this:
+to the bucket (overwrite the object). The app reads both the current format (artist numbers in edges,
+`scripts/graph_schema.py`, since December 2026) and the older one (MBIDs in edges), so a cached older copy still
+works. An app from before December 2026 can't read the current format: deploy the app before uploading a file in
+a new format. Two npm scripts automate this:
 
 ```bash
 npm run upload-graph   # upload existing public/graph.db.gz to R2
