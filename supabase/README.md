@@ -164,7 +164,7 @@ GET https://lwqkjtzqjgacgvfjiyxg.supabase.co/functions/v1/graph-neighbors?q=fuzz
 
 Ranked: exact name, names starting with `q`, names with a word starting with `q`, other substring matches; shorter names first. No neighbors, and never writes to `search_misses`. `area` is null until migration 004 has run and `seed_supabase.py` has been re-run. The app asks MusicBrainz only when this returns nothing or fails (see `src/db/artistSuggest.ts`).
 
-Relationship types returned: `member_of`, `former_member_of`, `support_musician`, `collaborated_with` and `produced_for` (from the credited artist to the record's artist; `outgoing` says which end the looked-up artist is), and `opened_for` once Postgres has it.
+Relationship types returned: `member_of`, `former_member_of`, `support_musician`, `collaborated_with` and `produced_for` (from the credited artist to the record's artist; `outgoing` says which end the looked-up artist is), and `opened_for` (opener → headliner, `count` = shows, from the banded-data ledger; `seed_supabase.py` writes them).
 
 > Postgres is seeded (`seed_supabase.py`) with every artist within reach of the curated seeds and of banded-data's artists, never cut down for size; the browser graph is the same set, cut down to fit its 74 MB download limit when it has to be. So Postgres covers the artists the browser graph leaves out.
 
