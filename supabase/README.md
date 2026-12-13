@@ -1,63 +1,5 @@
 # Supabase Edge Functions
 
-## venue-search
-
-On-demand venue lookup for an artist in a city. Resolves artists, fetches from Setlist.fm, caches results, detects touring partners.
-
-### Endpoint
-
-```
-GET https://lwqkjtzqjgacgvfjiyxg.supabase.co/functions/v1/venue-search
-```
-
-### Parameters
-
-| Param | Required | Description |
-|---|---|---|
-| `city` | Yes | City name (e.g. "Los Angeles") |
-| `artist` | One of these | Artist name (resolved against DB, then MusicBrainz) |
-| `artistMbid` | One of these | MusicBrainz ID directly (avoids name ambiguity) |
-
-### Example
-
-```
-/venue-search?artist=Ty+Segall&city=Los+Angeles
-/venue-search?artistMbid=07a17571-81fc-4cf8-a634-98f0d926d313&city=Austin
-```
-
-### Response
-
-```json
-{
-  "source": "cache" | "api",
-  "stale": false,
-  "artist": "mbid",
-  "city": "Los Angeles",
-  "venues": [
-    { "venue": "Zebulon", "city": "Los Angeles", "country": "United States", "showCount": 12 },
-    { "venue": "Lodge Room", "city": "Los Angeles", "country": "United States", "showCount": 5 }
-  ]
-}
-```
-
-### How it works
-
-1. **Resolve artist**: check our DB by name → if not found, try MusicBrainz API → if found, add to our DB + log miss
-2. **Check cache**: look in `crawl_log` for this artist+city. If <14 days old, return cached data.
-3. **If stale or miss**: call Setlist.fm API with `cityName` filter → store venues + `played_at` relationships
-4. **Detect touring partners**: check venue setlists for other artists on the same date → store `toured_with` relationships
-5. **Update crawl_log** timestamp
-
-### Artist resolution fallback
-
-| Scenario | Action |
-|---|---|
-| Found in our `artists` table | Use directly |
-| Not in DB, MusicBrainz resolves it | Add to `artists` table, log to `search_misses` (source: `venue-search-missing-artist`) |
-| Not found anywhere (likely mistype) | Log to `search_misses` (source: `venue-search-not-found`), return 404 |
-
----
-
 ## pollstar-city
 
 Discover's Pollstar data, fetched server-side and shared by every visitor through a 24-hour cache (`user_requested_data`, also read by banded-data). Replaces `pollstar-events` (venue by venue), which stays deployed, unused, until it's deleted.
@@ -96,8 +38,8 @@ POST https://lwqkjtzqjgacgvfjiyxg.supabase.co/functions/v1/report-miss
 | source | Meaning | Action needed |
 |---|---|---|
 | `sqlite-missing` | Artist exists in Supabase but not in browser SQLite | Regenerate SQLite |
-| `venue-search-missing-artist` | Not in DB, resolved via MusicBrainz, added to Supabase | Will be in SQLite on next regen |
-| `venue-search-not-found` | Not found anywhere (mistype) | No action |
+| `venue-search-missing-artist` | Old rows only (venue-search was retired in migration 011): not in DB, resolved via MusicBrainz, added to Supabase | Will be in SQLite on next regen |
+| `venue-search-not-found` | Old rows only (venue-search was retired in migration 011): not found anywhere (mistype) | No action |
 
 ### Querying misses
 
@@ -179,11 +121,7 @@ brew install supabase/tap/supabase
 # Login
 supabase login
 
-# Set secrets
-supabase secrets set SETLISTFM_API_KEY=your-key --project-ref lwqkjtzqjgacgvfjiyxg
-
 # Deploy all functions
-supabase functions deploy venue-search --no-verify-jwt --project-ref lwqkjtzqjgacgvfjiyxg
 supabase functions deploy report-miss --no-verify-jwt --project-ref lwqkjtzqjgacgvfjiyxg
 supabase functions deploy graph-neighbors --no-verify-jwt --project-ref lwqkjtzqjgacgvfjiyxg
 supabase functions deploy pollstar-city --no-verify-jwt --project-ref lwqkjtzqjgacgvfjiyxg
@@ -203,3 +141,4 @@ Run in the Supabase SQL Editor (Dashboard → SQL Editor):
 8. `migrations/008_row_level_security.sql` — row-level security on every table, so the API's `anon` / `authenticated` roles (anyone with the anon key) can't read or change anything. Edge functions (service role), the seed scripts (table owner) and `concertdb_misses` (its own policy) are unaffected. A new table needs `ALTER TABLE … ENABLE ROW LEVEL SECURITY` too.
 9. `migrations/009_user_requested_data.sql` — the `user_requested_data` table (see above) that banded-data's `user-requested` step reads.
 10. `migrations/010_drop_special_purpose_artists.sql` — removes MusicBrainz's special purpose artists ([unknown], [anonymous], [traditional]...) and their relationships, which linked unrelated artists. `process_mb_dump.py` leaves them out from now on (`SPECIAL_PURPOSE_ARTISTS`); safe to run more than once.
+11. `migrations/011_retire_venue_search.sql` — retires `venue-search` and `crawl_setlistfm.py` (nothing called them): deletes `relationships`' venue rows (`played_at`, `toured_with`) and drops `venues` and `crawl_log`. Back them up first if wanted (the migration's comments have the `\copy` lines). Then `supabase functions delete venue-search --project-ref lwqkjtzqjgacgvfjiyxg` and `supabase secrets unset SETLISTFM_API_KEY --project-ref lwqkjtzqjgacgvfjiyxg`.
