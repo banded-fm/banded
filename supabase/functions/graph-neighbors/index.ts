@@ -117,6 +117,137 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+// `relationships` holds artist numbers (artists.id) and a type code (rel_types) since migration 012; before
+// it, MBIDs and type names as text. Read whichever it is, so this can be deployed before the migration runs.
+// The check is one tiny query, cached for a minute; a failed lookup checks again (fetchNeighbors).
+type Format = "numbers" | "text";
+const FORMAT_TTL_MS = 60_000;
+let format: { value: Format; at: number } | null = null;
+
+async function relationshipsFormat(): Promise<Format> {
+  if (format && Date.now() - format.at < FORMAT_TTL_MS) return format.value;
+  const { data, error } = await supabase.from("relationships").select("source_id").limit(1);
+  if (error) throw new Error(error.message);
+  const value: Format = data?.length && typeof data[0].source_id === "string" ? "text" : "numbers";
+  format = { value, at: Date.now() };
+  return value;
+}
+
+// rel_types: code -> name (the same codes as the browser graph's scripts/graph_schema.py). Fixed, so kept.
+let relNames: Map<number, string> | null = null;
+
+async function relTypeNames(): Promise<Map<number, string>> {
+  if (relNames) return relNames;
+  const { data, error } = await supabase.from("rel_types").select("code, name");
+  if (error) throw new Error(error.message);
+  relNames = new Map((data ?? []).map((r: { code: number; name: string }) => [r.code, r.name]));
+  return relNames;
+}
+
+interface ResolvedArtist {
+  id?: number;
+  mbid: string;
+  name: string;
+  type: string;
+}
+
+interface Neighbor {
+  node: { id: string; name: string; type: string };
+  relType: string;
+  outgoing: boolean;
+  count: number;
+}
+
+interface Link<K> {
+  relType: string;
+  outgoing: boolean;
+  count: number;
+  key: K;
+}
+
+const CHUNK = 200;   // neighbor rows fetched per IN list
+
+/** A relationships row: artist numbers and a type code, or (before migration 012) MBIDs and a type name. */
+interface EdgeRow<K, T> {
+  source_id: K;
+  target_id: K;
+  rel_type: T;
+  count: number | null;
+}
+
+/** The neighbors of `self` from edges (source, target, type name, count), keyed by `key` (MBID or artist number). */
+function collectLinks<K>(self: K, edges: { source: K; target: K; relType: string | undefined; count: number | null }[]) {
+  // The other end of each edge, its type and count (song credits for collaborations; 1 for band edges).
+  const links = new Map<K, Link<K>>();
+  for (const e of edges) {
+    if (!e.relType || !ARTIST_REL_TYPES.has(e.relType)) continue;
+    const outgoing = e.source === self;
+    const key = outgoing ? e.target : e.source;
+    if (key === self || links.has(key)) continue;
+    links.set(key, { relType: e.relType, outgoing, count: e.count ?? 1, key });
+  }
+  return links;
+}
+
+async function neighborsByNumber(artist: ResolvedArtist): Promise<Neighbor[]> {
+  const self = artist.id;
+  if (self === undefined) throw new Error("artists.id is missing: run migration 012");
+  const names = await relTypeNames();
+  const { data: edges, error } = await supabase
+    .from("relationships")
+    .select("source_id, target_id, rel_type, count")
+    .or(`source_id.eq.${self},target_id.eq.${self}`);
+  if (error) throw new Error(error.message);
+  const links = collectLinks<number>(self, ((edges ?? []) as EdgeRow<number, number>[]).map((e) => (
+    { source: e.source_id, target: e.target_id, relType: names.get(e.rel_type), count: e.count })));
+
+  const keys = [...links.keys()];
+  const nodes = new Map<number, { mbid: string; name: string; type: string }>();
+  for (let i = 0; i < keys.length; i += CHUNK) {
+    const { data, error } = await supabase.from("artists").select("id, mbid, name, type").in("id", keys.slice(i, i + CHUNK));
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) nodes.set(row.id, row);
+  }
+  return [...links.values()].filter((l) => nodes.has(l.key)).map(({ key, relType, outgoing, count }) => {
+    const n = nodes.get(key)!;
+    return { node: { id: n.mbid, name: n.name, type: n.type }, relType, outgoing, count };
+  });
+}
+
+/** Before migration 012: relationships by MBID and type name. Remove once 012 has run everywhere. */
+async function neighborsByMbid(artist: ResolvedArtist): Promise<Neighbor[]> {
+  const { data: edges, error } = await supabase
+    .from("relationships")
+    .select("source_id, target_id, rel_type, count")
+    .or(`source_id.eq.${artist.mbid},target_id.eq.${artist.mbid}`);
+  if (error) throw new Error(error.message);
+  const links = collectLinks<string>(artist.mbid, ((edges ?? []) as EdgeRow<string, string>[]).map((e) => (
+    { source: e.source_id, target: e.target_id, relType: e.rel_type, count: e.count })));
+
+  const keys = [...links.keys()];
+  const nodes = new Map<string, { mbid: string; name: string; type: string }>();
+  for (let i = 0; i < keys.length; i += CHUNK) {
+    const { data, error } = await supabase.from("artists").select("mbid, name, type").in("mbid", keys.slice(i, i + CHUNK));
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) nodes.set(row.mbid, row);
+  }
+  return [...links.values()].filter((l) => nodes.has(l.key)).map(({ key, relType, outgoing, count }) => {
+    const n = nodes.get(key)!;
+    return { node: { id: n.mbid, name: n.name, type: n.type }, relType, outgoing, count };
+  });
+}
+
+async function fetchNeighbors(artist: ResolvedArtist): Promise<Neighbor[]> {
+  const read = async () =>
+    (await relationshipsFormat()) === "numbers" ? neighborsByNumber(artist) : neighborsByMbid(artist);
+  try {
+    return await read();
+  } catch {
+    format = null;   // the table may have just changed format (migration 012): check again, once
+    return await read();
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: CORS_HEADERS });
@@ -138,23 +269,13 @@ serve(async (req) => {
       return json({ error: "Missing 'mbid', 'name' or 'q' parameter" }, 400);
     }
 
-    // 1. Resolve the artist row.
-    let artist: { mbid: string; name: string; type: string } | null = null;
+    // 1. Resolve the artist row (select("*"): includes the artist number once migration 012 has run).
+    let artist: ResolvedArtist | null = null;
     if (mbid) {
-      const { data } = await supabase
-        .from("artists")
-        .select("mbid, name, type")
-        .eq("mbid", mbid)
-        .limit(1)
-        .maybeSingle();
+      const { data } = await supabase.from("artists").select("*").eq("mbid", mbid).limit(1).maybeSingle();
       artist = data ?? null;
     } else if (name) {
-      const { data } = await supabase
-        .from("artists")
-        .select("mbid, name, type")
-        .ilike("name", name)
-        .limit(1)
-        .maybeSingle();
+      const { data } = await supabase.from("artists").select("*").ilike("name", name).limit(1).maybeSingle();
       artist = data ?? null;
     }
 
@@ -169,45 +290,8 @@ serve(async (req) => {
       return json({ found: false, artist: null, neighbors: [] });
     }
 
-    // 2. Fetch 1-hop edges in both directions.
-    const { data: edges } = await supabase
-      .from("relationships")
-      .select("source_id, target_id, rel_type, count")
-      .or(`source_id.eq.${artist.mbid},target_id.eq.${artist.mbid}`);
-
-    const rels = (edges ?? []).filter((e) => ARTIST_REL_TYPES.has(e.rel_type));
-
-    // Collect neighbor ids (the other end of each edge) + their rel_type and
-    // count (song credits for collaborations; 1 for band edges).
-    const neighborRel = new Map<string, { relType: string; outgoing: boolean; count: number }>();
-    for (const e of rels) {
-      const outgoing = e.source_id === artist.mbid;
-      const neighborId = outgoing ? e.target_id : e.source_id;
-      if (neighborId === artist.mbid) continue;
-      if (!neighborRel.has(neighborId)) {
-        neighborRel.set(neighborId, { relType: e.rel_type, outgoing, count: e.count ?? 1 });
-      }
-    }
-
-    // 3. Resolve neighbor artist rows (chunked to avoid oversized IN lists).
-    const neighborIds = [...neighborRel.keys()];
-    const nodes = new Map<string, { mbid: string; name: string; type: string }>();
-    const CHUNK = 200;
-    for (let i = 0; i < neighborIds.length; i += CHUNK) {
-      const chunk = neighborIds.slice(i, i + CHUNK);
-      const { data } = await supabase
-        .from("artists")
-        .select("mbid, name, type")
-        .in("mbid", chunk);
-      for (const row of data ?? []) nodes.set(row.mbid, row);
-    }
-
-    const neighbors = [...neighborRel.entries()]
-      .filter(([id]) => nodes.has(id))
-      .map(([id, { relType, outgoing, count }]) => {
-        const n = nodes.get(id)!;
-        return { node: { id: n.mbid, name: n.name, type: n.type }, relType, outgoing, count };
-      });
+    // 2. Its 1-hop neighbors, both directions.
+    const neighbors = await fetchNeighbors(artist);
 
     return json({
       found: true,

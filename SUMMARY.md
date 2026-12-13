@@ -414,7 +414,8 @@ supabase/
 │                           owner and concertdb_misses (policy) unaffected.
 │   ├── 009_user_requested_data.sql — user_requested_data (setlist.fm/Pollstar data kept for banded-data).
 │   ├── 010_drop_special_purpose_artists.sql — removes [unknown], [anonymous]... and their relationships.
-│   └── 011_retire_venue_search.sql — drops relationships' venue rows, venues and crawl_log (venue-search retired).
+│   ├── 011_retire_venue_search.sql — drops relationships' venue rows, venues and crawl_log (venue-search retired).
+│   └── 012_slim_relationships.sql — relationships by artist number and type code (rel_types), ~⅓ the size.
 ├── config.toml           — Supabase project config.
 └── README.md             — Deployment instructions.
 
@@ -567,10 +568,11 @@ The rate limiter in `mbFetch` is skipped when `process.env.VITEST` is set. To re
 PostgreSQL database on Supabase (free tier, 500MB). Stores the full graph: artists and the links between them.
 
 **Schema** (`supabase/migrations/`):
-- `artists` — mbid, name, type, disambiguation, country, area (migration 004), genre_ids (migration 006: ids into `genres`, most voted first)
+- `artists` — mbid, name, type, disambiguation, country, area (migration 004), genre_ids (migration 006: ids into `genres`, most voted first), id (migration 012: the artist's number, numbered automatically; `relationships` uses it)
 - `genres` — id, name: the MusicBrainz genres artists use (replaced on each seed; ids follow MusicBrainz's sorted genre list)
+- `rel_types` — code, name: the relationship types (migration 012; the same codes as the browser graph's `scripts/graph_schema.py`)
 - **Access**: row-level security is on for every table (migration 008) with no policy for `anon` / `authenticated`, so the public API key reads and writes nothing. The edge functions use the service role (bypasses RLS); the seed scripts connect as the owner; `concertdb_misses` reads `search_misses` through its own policy.
-- `relationships` — source_id, target_id, rel_type, count. Seeded: band relationships and `collaborated_with` / `produced_for` (count = song credits). Album table and per-album credit rows removed in migration 005; venue rows (`played_at`, `toured_with`), `venues` and `crawl_log` removed in migration 011 with venue-search.
+- `relationships` — source_id, target_id (artist numbers, `artists.id`), rel_type (a `rel_types` code), count; keyed on (source_id, target_id, rel_type), indexed on target_id. Migration 012 changed them from MBIDs and type names as text (about a third of the size); `graph-neighbors` reads both. Seeded: band relationships and `collaborated_with` / `produced_for` (count = song credits). Album table and per-album credit rows removed in migration 005; venue rows (`played_at`, `toured_with`), `venues` and `crawl_log` removed in migration 011 with venue-search.
 - `search_misses` — query, source, created_at (tracks unknown artist lookups)
 
 **Edge Functions** (`supabase/functions/`):
@@ -594,7 +596,7 @@ artists' concerts first, so they join the graph at the next rebuild:
 - `venue-search-missing-artist` — resolved via MusicBrainz, added to Supabase (old rows only: venue-search was retired in migration 011)
 - `venue-search-not-found` — not found anywhere, likely mistype (old rows only)
 
-**Size**: was ~320MB with albums and per-album credits. With the collaborations model and the banded-data seeds, 237MB after re-seeding (Supabase dashboard → Settings → Usage).
+**Size**: was ~320MB with albums and per-album credits; 410MB of the plan's 500 in December 2026 before migration 012 (`relationships` 299MB of it). Migration 012 took a local copy from 329MB to about 150MB.
 
 ## Deploying
 
