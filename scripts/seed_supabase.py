@@ -11,7 +11,8 @@ Writes:
   artists        — every reachable artist (mbid, name, type, disambiguation, area,
                    genre_ids: ids into `genres`, most voted first; see pick_genres)
   genres         — every genre an artist uses (id, name), replaced on each run
-  relationships  — band relationships between them (member_of, former_member_of,
+  relationships  — (artist numbers from artists.id and a type code from rel_types: migration 012)
+                   band relationships between them (member_of, former_member_of,
                    support_musician), and collaborations from each reachable
                    artist to the artists whose records they produced or performed
                    on (produced_for, collaborated_with; `count` = song credits), and
@@ -63,8 +64,10 @@ GENRE_INSERT = "INSERT INTO genres (id, name) VALUES %s"
 def artist_row(d: dict) -> tuple:
     return (d["gid"], d["name"], mb.node_type(d["type"]), d["disambiguation"], None, d["area"],
             d.get("genres") or None)     # NULL, not an empty array, for no genres
-REL_UPSERT = (
-    "INSERT INTO relationships (source_id, target_id, rel_type, count) VALUES %s "
+REL_UPSERT = (   # (source MBID, target MBID, type name, count) rows, stored by artist number and type code
+    "INSERT INTO relationships (source_id, target_id, rel_type, count) "
+    "SELECT s.id, t.id, r.code, v.count FROM (VALUES %s) AS v (source, target, rel, count) "
+    "JOIN artists s ON s.mbid = v.source JOIN artists t ON t.mbid = v.target JOIN rel_types r ON r.name = v.rel "
     "ON CONFLICT (source_id, target_id, rel_type) DO UPDATE SET count=EXCLUDED.count "
     "WHERE relationships.count IS DISTINCT FROM EXCLUDED.count"   # only changed rows (see ARTIST_UPSERT)
 )
@@ -171,8 +174,9 @@ def main():
             cur = conn.cursor()
             cur.execute("CREATE TEMP TABLE current_openers (source_id TEXT, target_id TEXT)")
             execute_values(cur, "INSERT INTO current_openers VALUES %s", [(o, h) for o, h, _ in openers])
-            cur.execute("DELETE FROM relationships r WHERE r.rel_type = 'opened_for' AND NOT EXISTS ("
-                        "SELECT 1 FROM current_openers c WHERE c.source_id = r.source_id AND c.target_id = r.target_id)")
+            cur.execute("DELETE FROM relationships l USING rel_types r WHERE l.rel_type = r.code AND r.name = 'opened_for'"
+                        " AND NOT EXISTS (SELECT 1 FROM current_openers c JOIN artists s ON s.mbid = c.source_id"
+                        " JOIN artists t ON t.mbid = c.target_id WHERE s.id = l.source_id AND t.id = l.target_id)")
             print(f"  Removed {cur.rowcount} opener links the ledger no longer has")
             cur.execute("DROP TABLE current_openers")
             conn.commit()
@@ -181,7 +185,7 @@ def main():
         conn.close()
     print()
     print("=" * 60)
-    print("Done! (run VACUUM FULL relationships; once after migration 005 to give the space back)")
+    print("Done!")
     print("=" * 60)
 
 
