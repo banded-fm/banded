@@ -389,7 +389,6 @@ scripts/
 │                           placed at their central venue → scripts/data/scenes/.
 │                           Tests: test_find_scenes.py (pytest).
 ├── seed_supabase.py      — Seeds Supabase Postgres with the same artists and edges, uncut (--dry-run counts rows).
-├── crawl_setlistfm.py    — Daily crawl job for Setlist.fm venue data.
 └── README.md             — Script documentation.
 
 supabase/
@@ -398,8 +397,6 @@ supabase/
 │   │                       server-side, 24h cache shared by all visitors. Discover uses it.
 │   ├── pollstar-events/  — Edge function (old, unused since pollstar-city; to delete): Pollstar venue
 │   │                       search + a venue's upcoming events.
-│   ├── venue-search/     — Edge function: on-demand venue lookup (artist + city → venues).
-│   │                       Resolves via DB then MusicBrainz. Caches, detects toured_with.
 │   ├── report-miss/      — Edge function: logs artists missing from browser SQLite.
 │   └── graph-neighbors/  — Edge function (Tier 2): artist + 1-hop neighbors from Postgres.
 │                           Logs misses to search_misses (graph-neighbors-not-found) unless log=0.
@@ -413,8 +410,11 @@ supabase/
 │                           (then VACUUM FULL relationships; re-seed; redeploy graph-neighbors).
 │   ├── 006_genres.sql      — genres table (id, name) and artists.genre_ids (ids, most voted first).
 │   ├── 007_search_misses_reader.sql — read-only role concertdb_misses (SELECT on search_misses only).
-│   └── 008_row_level_security.sql — RLS on every table: anon/authenticated see nothing; service role,
+│   ├── 008_row_level_security.sql — RLS on every table: anon/authenticated see nothing; service role,
 │                           owner and concertdb_misses (policy) unaffected.
+│   ├── 009_user_requested_data.sql — user_requested_data (setlist.fm/Pollstar data kept for banded-data).
+│   ├── 010_drop_special_purpose_artists.sql — removes [unknown], [anonymous]... and their relationships.
+│   └── 011_retire_venue_search.sql — drops relationships' venue rows, venues and crawl_log (venue-search retired).
 ├── config.toml           — Supabase project config.
 └── README.md             — Deployment instructions.
 
@@ -564,24 +564,21 @@ The rate limiter in `mbFetch` is skipped when `process.env.VITEST` is set. To re
 
 ## Backend (Supabase)
 
-PostgreSQL database on Supabase (free tier, 500MB). Stores the full graph + venue data.
+PostgreSQL database on Supabase (free tier, 500MB). Stores the full graph: artists and the links between them.
 
 **Schema** (`supabase/migrations/`):
 - `artists` — mbid, name, type, disambiguation, country, area (migration 004), genre_ids (migration 006: ids into `genres`, most voted first)
 - `genres` — id, name: the MusicBrainz genres artists use (replaced on each seed; ids follow MusicBrainz's sorted genre list)
 - **Access**: row-level security is on for every table (migration 008) with no policy for `anon` / `authenticated`, so the public API key reads and writes nothing. The edge functions use the service role (bypasses RLS); the seed scripts connect as the owner; `concertdb_misses` reads `search_misses` through its own policy.
-- `venues` — id, name, city, state, country
-- `relationships` — source_id, target_id, rel_type, count. Seeded: band relationships and `collaborated_with` / `produced_for` (count = song credits); `played_at` / `toured_with` from venue-search. Album table and per-album credit rows removed in migration 005.
-- `crawl_log` — artist_mbid, city, last_fetched (tracks data freshness, 14-day stale threshold)
+- `relationships` — source_id, target_id, rel_type, count. Seeded: band relationships and `collaborated_with` / `produced_for` (count = song credits). Album table and per-album credit rows removed in migration 005; venue rows (`played_at`, `toured_with`), `venues` and `crawl_log` removed in migration 011 with venue-search.
 - `search_misses` — query, source, created_at (tracks unknown artist lookups)
 
 **Edge Functions** (`supabase/functions/`):
-- `venue-search` — On-demand venue lookup: resolves artist (DB → MusicBrainz fallback), checks cache, fetches Setlist.fm, stores results, detects touring partners. Adds missing artists to DB automatically. Keeps every setlist it fetches, as setlist.fm returned it, as user-requested data (`user_requested_data`, below).
 - `report-miss` — Lightweight POST endpoint for frontend to report artists missing from browser SQLite.
 - `graph-neighbors` — Tier-2 graph lookup: artist + 1-hop neighbors from Postgres for artists missing from the browser SQLite, and for every lookup while that graph is still downloading. `log=0` skips the miss log. `?q=` is a search mode for the artist dropdowns (ranked matches with disambiguation and area, no neighbors, never logs).
 
 **User-requested data for banded-data** (`user_requested_data`, migration 009: source, key, data JSONB, version, fetched_at, seq; one row per (source, key)). Data the app fetches from outside sources because a user asked for something, kept so banded-data can store it like its own crawls without spending its own requests; nothing kept is about the user:
-- `setlistfm` (key = setlist id): venue-search upserts every setlist it fetches (the artist-in-city search and each venue's setlists) as setlist.fm returned it; version = its lastUpdated.
+- `setlistfm` (key = setlist id): setlists the retired venue-search fetched (removed with migration 011). The rows already kept stay; no new ones come.
 - `pollstar` (key = Pollstar venue id; data = { venue, ...Pollstar's events response }) and `pollstar_search` (key = the lowercased venue search; Pollstar's autocomplete response): written by the `pollstar-events` function (Discover's old venue-by-venue search; `pollstar_search` rows are now written by `pollstar-city` too), which fetched Pollstar server-side for Discover's Concerts and serves every visitor from these rows while they're under 24 hours old (a venue is fetched from Pollstar at most once a day, whoever asks). When Pollstar refuses, an older row is served as stale; with nothing cached the function answers 503. The venue's name and city come from the cached search that found it, so nothing a browser sends is stored. (Migration 009's comments still describe the earlier browser-post design, replaced before it shipped.)
 - `pollstar_city` (key = "<Pollstar city id>:<page>", or "<city id>:<from>:<to>:<page>" for a date range; Pollstar's response for that page of the city's upcoming events, 100 a page, each event with its full venue): written by the `pollstar-city` function, same 24-hour cache and stale/503 rules. banded-data stores it like its own Pollstar crawl.
 `seq` moves forward only when a row is added or its version changes (trigger). banded-data's `user-requested` step (a step of every run, same read-only login as the misses) reads the rows past its last `seq` and hands each to its source's ingest. A new source: an upsert in the edge function that fetches it, plus an ingest in banded-data (rows from sources it has no ingest for are skipped).
@@ -594,8 +591,8 @@ artists' concerts first, so they join the graph at the next rebuild:
 - `explore-not-found` — an Explore search found the artist nowhere: not in the loaded graph nor on the server (query = MBID or typed name)
 - `explore-not-in-graph` — an Explore search found the artist on the server but not in the loaded browser graph (query = MBID)
 - `sqlite-missing` — in Supabase DB but not browser SQLite (reported by the old Discover venue search; no longer sent)
-- `venue-search-missing-artist` — resolved via MusicBrainz, added to Supabase (edge function logs)
-- `venue-search-not-found` — not found anywhere, likely mistype (edge function logs)
+- `venue-search-missing-artist` — resolved via MusicBrainz, added to Supabase (old rows only: venue-search was retired in migration 011)
+- `venue-search-not-found` — not found anywhere, likely mistype (old rows only)
 
 **Size**: was ~320MB with albums and per-album credits. With the collaborations model and the banded-data seeds, 237MB after re-seeding (Supabase dashboard → Settings → Usage).
 
@@ -609,7 +606,6 @@ artists' concerts first, so they join the graph at the next rebuild:
 
 **Edge Functions** (full list in `supabase/README.md`):
 ```bash
-supabase functions deploy venue-search --no-verify-jwt --project-ref lwqkjtzqjgacgvfjiyxg
 supabase functions deploy report-miss --no-verify-jwt --project-ref lwqkjtzqjgacgvfjiyxg
 supabase functions deploy graph-neighbors --no-verify-jwt --project-ref lwqkjtzqjgacgvfjiyxg
 supabase functions deploy pollstar-city --no-verify-jwt --project-ref lwqkjtzqjgacgvfjiyxg
@@ -618,8 +614,7 @@ Run `migrations/004_artist_search.sql` for fast dropdown search (`graph-neighbor
 
 ## What's missing / next steps
 
-- **On-demand MusicBrainz refresh**: Edge function that checks if an artist's relationships are stale (e.g. >30 days) when queried, and fetches latest data from MusicBrainz API to update Supabase. Same pattern as venue-search but for band memberships and collaborations. Handles new records/collaborations appearing over time.
-- **opened_for in Postgres**: seed `opened_for` edges into `relationships` too (graph-neighbors already returns the type).
+- **On-demand MusicBrainz refresh**: Edge function that checks if an artist's relationships are stale (e.g. >30 days) when queried, and fetches latest data from MusicBrainz API to update Supabase. For band memberships and collaborations. Handles new records/collaborations appearing over time.
 - **Weight collaborations by count**: Postgres has the song-credit count per collaboration; the browser graph doesn't yet (it would cost download size).
 - **Genre/decade graph splits**: Separate smaller files per genre for faster downloads and focused game experiences.
 - **FTS5 search**: Full-text search for fuzzy name matching ("The Arctic Monkeys" → "Arctic Monkeys"). Include artist aliases.
