@@ -4,7 +4,10 @@ Local scripts for data processing and database management.
 
 ## process_mb_dump.py
 
-Downloads the MusicBrainz data dump and builds the browser SQLite database (`public/graph.db.gz`).
+Downloads the MusicBrainz data dump and builds the browser SQLite database (`public/graph.db.gz`). The file
+isn't in git: publish it with `npm run upload-graph` (Cloudflare R2, what the site loads). The scripts that read the
+graph (`add_concertdb_edges.py`, `generate_puzzles.py`, `find_scenes.py`, the redirects in `discogs_members.py`)
+download the published one when there's no local build; `npm run fetch-graph` does it on its own.
 
 ```bash
 brew install zstd

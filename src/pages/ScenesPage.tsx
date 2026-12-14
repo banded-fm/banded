@@ -67,7 +67,7 @@ export function ScenesPage() {
   const [worldHigh, setWorldHigh] = useState<string | null>(null);
 
   useEffect(() => {
-    loadScenes(scenesUrls(import.meta.env.BASE_URL, __GRAPH_DB_CDN_URL__, __ASSETS_ON_CDN__))
+    loadScenes(scenesUrls(import.meta.env.BASE_URL, __GRAPH_DB_CDN_URL__))
       .then(setData)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "Scenes could not be loaded."));
   }, []);

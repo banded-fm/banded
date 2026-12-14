@@ -52,7 +52,11 @@ SEED = 2026
 
 
 def open_graph(path: Path):
-    """The graph (graph.db or graph.db.gz): names, types and adjacency by MBID, in either format (graph_schema.py)."""
+    """The graph (graph.db or graph.db.gz): names, types and adjacency by MBID, in either format (graph_schema.py).
+    The default graph is downloaded from the CDN first when there's no local build (graph_schema.local_graph)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import graph_schema
+    path = graph_schema.local_graph(path)
     tmp = None
     with open(path, "rb") as f:
         if f.read(2) == b"\x1f\x8b":

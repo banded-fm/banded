@@ -84,19 +84,19 @@ export async function getDb(): Promise<DB> {
     // Fetch the database file (gzipped).
     //
     // Order of preference:
-    //   1. Same-origin committed file (`<base>/graph.db.gz`) — fast, no CORS.
-    //   2. CDN URL (Cloudflare R2) — fallback when the local file isn't
-    //      available (fresh clone without a regen, or a host that can't serve
-    //      the file such as Cloudflare's 25 MiB asset cap). The CDN URL comes
-    //      from VITE_GRAPH_DB_URL if set, else a build-time default that is the
-    //      R2 URL on Cloudflare builds (see vite.config.ts __GRAPH_DB_CDN_URL__).
+    //   1. Same-origin `<base>/graph.db.gz` — a local build (process_mb_dump.py or
+    //      npm run fetch-graph; the file isn't in git). Fast, no CORS.
+    //   2. CDN URL (Cloudflare R2, the published graph) — when there's no local
+    //      file: a fresh clone, and Cloudflare, which never deploys it (25 MiB
+    //      asset cap; it answers with the app's index.html, which isn't the file). The CDN URL comes
+    //      from VITE_GRAPH_DB_URL if set, else the published graph's R2 URL
+    //      (vite.config.ts __GRAPH_DB_CDN_URL__).
     //
     // Locally this means dev uses your generated public/graph.db.gz when present
     // and transparently falls back to the CDN when it isn't.
     const localUrl = `${import.meta.env.BASE_URL}graph.db.gz`;
     const cdnUrl = import.meta.env.VITE_GRAPH_DB_URL || __GRAPH_DB_CDN_URL__;
-    // On Cloudflare the file is never deployed next to the app, so go straight to the CDN (no 404 first)
-    const candidates = (__ASSETS_ON_CDN__ && cdnUrl ? [cdnUrl] : [localUrl, cdnUrl]).filter((u): u is string => Boolean(u));
+    const candidates = [localUrl, cdnUrl].filter((u): u is string => Boolean(u));
 
     // A dropped connection is resumed rather than failing the whole download (see download.ts).
     let bytes: Uint8Array | null = null;

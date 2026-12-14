@@ -12,8 +12,10 @@ npm run dev
 # open http://localhost:5173/
 ```
 
-The graph database (`public/graph.db.gz`) is committed, so the app works
-without running the data pipeline. [`SUMMARY.md`](SUMMARY.md) explains the
+The app loads the graph database from the CDN (`https://cdn.banded.fm/graph.db.gz`),
+so it works without running the data pipeline; the file isn't in the repo. A
+local build in `public/graph.db.gz` takes precedence (`npm run fetch-graph`
+downloads the published one). [`SUMMARY.md`](SUMMARY.md) explains the
 architecture, files and design decisions; [`scripts/README.md`](scripts/README.md)
 covers the Python data pipeline.
 

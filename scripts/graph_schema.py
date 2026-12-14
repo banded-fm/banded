@@ -20,8 +20,16 @@ Edges hold the artists' numbers and a type code, not their MusicBrainz IDs and t
 download less than half the size. An MBID is 36 characters, stored three times per edge (the table and its two
 indexes), and gzip can't shrink random IDs much.
 """
+import shutil
 import sqlite3
+import urllib.request
+from pathlib import Path
 from typing import Iterable
+
+# The graph isn't in git: the site loads it from Cloudflare R2 (npm run upload-graph publishes it). A local build
+# (public/graph.db.gz, process_mb_dump.py) takes precedence for local dev and the scripts.
+CDN_URL = "https://cdn.banded.fm/graph.db.gz"
+LOCAL = Path(__file__).resolve().parent.parent / "public" / "graph.db.gz"
 
 # Codes are positions: append new types, never reorder (Supabase's rel_types uses the same codes).
 REL_TYPES = ("member_of", "former_member_of", "support_musician", "collaborated_with", "produced_for", "opened_for",
@@ -90,3 +98,28 @@ def add_redirects(conn: sqlite3.Connection, rows: Iterable[tuple[str, str]]) -> 
     before = conn.execute("SELECT COUNT(*) FROM redirects").fetchone()[0]
     conn.executemany("INSERT OR REPLACE INTO redirects (old, new) SELECT ?, id FROM nodes WHERE id = ?", rows)
     return conn.execute("SELECT COUNT(*) FROM redirects").fetchone()[0] - before
+
+
+def fetch(dest: Path = LOCAL, url: str = CDN_URL) -> Path:
+    """Download the published graph (the one the site serves) to dest (npm run fetch-graph)."""
+    print(f"Downloading the published graph from {url}...", flush=True)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "Banded scripts (https://banded.fm)"})
+    with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+    tmp.replace(dest)
+    return dest
+
+
+def local_graph(path) -> Path:
+    """path, as a Path. The default graph (public/graph.db.gz, not in git) is downloaded first when it's missing:
+    a fresh clone gets the published one."""
+    path = Path(path)
+    if not path.exists() and path.resolve() == LOCAL:
+        fetch(path)
+    return path
+
+
+if __name__ == "__main__":
+    fetch()

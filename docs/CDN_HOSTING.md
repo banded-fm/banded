@@ -1,33 +1,29 @@
 # Hosting the graph database on a CDN
 
-By default the app fetches `graph.db.gz` as a **same-origin** static file from
-`public/` (committed to the repo). This is deliberate — same origin means no
-CORS to configure (see SUMMARY.md).
+The graph (`graph.db.gz`, ~55 MB) is published to Cloudflare R2 and served from
+`https://cdn.banded.fm/graph.db.gz`; it isn't in the repo (it was until December
+2026). Cloudflare caps a static asset at **25 MiB**, so the site couldn't serve it
+anyway. A local build in `public/graph.db.gz` (`process_mb_dump.py`, or
+`npm run fetch-graph` for the published one) is served same-origin in local dev
+and takes precedence there.
 
-Some hosts cap static asset size below the graph file:
-
-| Host | Per-asset limit | Works with committed `graph.db.gz`? |
-| --- | --- | --- |
-| GitHub Pages | 100 MB (repo file limit) | Yes |
-| Cloudflare Pages / Workers | **25 MiB** | **No** (file is ~38 MiB) |
-
-To deploy on Cloudflare Pages, serve `graph.db.gz` from a CDN instead and point
-the app at it with the `VITE_GRAPH_DB_URL` env var.
+Publish a new build with `npm run upload-graph` (wrangler, needs a Cloudflare
+API token with R2 write access).
 
 ## App configuration
 
 `src/db/graphDb.ts` tries the graph DB in this order:
 
-1. **Same-origin** `${BASE_URL}graph.db.gz` (the committed/local file) — fast, no CORS.
+1. **Same-origin** `${BASE_URL}graph.db.gz` (a local build, not in git) — fast, no CORS.
 2. **`VITE_GRAPH_DB_URL`** (CDN) — fallback used only if (1) is missing/unreachable
    (a fetch error, a non-OK status, or an SPA `index.html` fallback detected via
    `content-type: text/html`).
 
 Consequences:
 
-- **Local dev / GitHub Pages**: use the committed `public/graph.db.gz`
-  automatically. If the local file is absent (e.g. a fresh clone before a
-  regen), it transparently falls back to the CDN when `VITE_GRAPH_DB_URL` is set.
+- **Local dev**: uses a local `public/graph.db.gz` when there is one. Without
+  it (a fresh clone), it falls back to the CDN: R2's CORS policy allows
+  `http://localhost:5173`.
 - **Cloudflare Pages**: the local file is NOT deployed (over the 25 MiB cap), so
   the same-origin fetch returns the SPA `index.html` fallback; `graphDb.ts`
   detects that (`text/html`) and loads from `VITE_GRAPH_DB_URL`.
@@ -44,9 +40,9 @@ Cloudflare's uploader skips the matching files. It uses the pattern `graph.db*`
 to also exclude the uncompressed `graph.db`/`-shm`/`-wal` working files if they
 are present in `public/`.
 
-This is Cloudflare-specific and declarative (committed in the repo). GitHub
-Pages and local dev ignore `.assetsignore` and keep serving `graph.db.gz`
-same-origin, so the Cloudflare build command stays the plain `npm run build`.
+This is Cloudflare-specific and declarative (committed in the repo). Local dev
+ignores `.assetsignore` and serves a local `graph.db.gz` same-origin, so the
+Cloudflare build command stays the plain `npm run build`.
 
 ### Verify the CDN path locally (no curl needed)
 
@@ -59,8 +55,8 @@ VITE_GRAPH_DB_URL=https://cdn.banded.fm/graph.db.gz npm run dev
 
 Then open http://localhost:5173 and check DevTools → Network: a `200` for
 `graph.db.gz` from cdn.banded.fm plus a working Explore graph confirms it.
-(To force the CDN path specifically, temporarily rename/remove your local
-`public/graph.db.gz` so the same-origin fetch misses and the fallback kicks in.)
+(Without a local `public/graph.db.gz`, plain `npm run dev` takes the CDN path
+too.)
 
 ## Recommended: Cloudflare R2 (free egress, no size limit)
 

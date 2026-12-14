@@ -34,7 +34,8 @@ that link to check a change in a real browser, including on a phone. If the
 build fails, the comment links to the Cloudflare build logs.
 
 Preview builds use `wrangler.jsonc` (which needs its `previews` block) and
-load the graph database from R2, not from `public/graph.db.gz`.
+load the graph database from R2. `public/graph.db.gz` isn't in git: it's a local
+build (or `npm run fetch-graph`), published with `npm run upload-graph`.
 
 ## Mobile
 

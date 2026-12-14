@@ -6,8 +6,8 @@
 # the uploaded output. See docs/CDN_HOSTING.md.
 #
 # Vite copies everything in public/ to the root of dist/, so this file lands at
-# dist/.assetsignore automatically. It is Cloudflare-specific; GitHub Pages and
-# local dev ignore it and keep serving public/graph.db.gz same-origin.
+# dist/.assetsignore automatically. It is Cloudflare-specific; local dev ignores
+# it and serves a locally built public/graph.db.gz same-origin (not in git).
 #
 # Patterns are gitignore-style, relative to the output root.
 graph.db*

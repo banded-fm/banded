@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "upload-graph": "npx wrangler r2 object put musicscenemap-graph/graph.db.gz --file public/graph.db.gz --content-type application/gzip --remote",
+    "fetch-graph": "python3 scripts/graph_schema.py",
     "add-concerts": "python3 scripts/add_concertdb_edges.py",
     "upload-scenes": "npx wrangler r2 object put musicscenemap-graph/scenes.json --file public/scenes.json --content-type application/json --remote",
     "update-puzzles": "python3 scripts/generate_puzzles.py --fetch",

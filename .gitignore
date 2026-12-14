@@ -10,8 +10,11 @@ scripts/data
 # Supabase CLI local state
 supabase/.temp
 
-# Generated game graph database (output of process_mb_dump.py)
+# Generated game graph database (output of process_mb_dump.py). Not in git: published to R2 (npm run upload-graph),
+# downloaded with npm run fetch-graph
 public/graph.db
+public/graph.db.gz
+public/graph.db.gz.part
 public/graph.db-shm
 public/graph.db-wal
 # Scenes for the map (scripts/find_scenes.py --app); served from R2, see scripts/README.md

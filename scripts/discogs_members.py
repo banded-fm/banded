@@ -254,7 +254,13 @@ class Discogs:
 
 
 def previous_graph(path: Path) -> tuple[set[str], dict[str, str]]:
-    """The discogs: people and redirects of the graph built last time (graph.db or .gz); empty if there is none."""
+    """The discogs: people and redirects of the graph built last time (graph.db or .gz): the local build, else the
+    published one (the graph isn't in git), so redirects carry on from a fresh clone; empty if neither is there."""
+    import graph_schema
+    try:
+        path = graph_schema.local_graph(path)
+    except OSError as e:
+        print(f"  No previous graph ({e}): no redirects carried over")
     if not path.exists():
         return set(), {}
     tmp = None
