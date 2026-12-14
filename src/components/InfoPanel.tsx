@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { GraphNode } from "../graph/types";
 import { ListenLinks } from "./ListenLinks";
 import { getArtistDetails, getDb, isDbLoaded, type ArtistDetails } from "../db/graphDb";
+import { sourcePage } from "../db/artistIds";
 
 interface Props {
   node: GraphNode;
@@ -109,12 +110,12 @@ export function InfoPanel({ node, onClose, expanded = false, busy = false, onExp
           ) : null}
           <a
             className="info-link"
-            href={`https://musicbrainz.org/artist/${encodeURIComponent(node.id)}`}
+            href={sourcePage(node.id).url}
             target="_blank"
             rel="noopener noreferrer"
             style={styles.link}
           >
-            View on MusicBrainz ↗
+            View on {sourcePage(node.id).site} ↗
           </a>
         </>
       )}

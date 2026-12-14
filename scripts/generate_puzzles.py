@@ -88,9 +88,10 @@ def curated():
 
 
 def fetch_fame(ids, path: Path = FAME, batch: int = 800, log=print) -> int:
-    """Ask Wikidata for the sitelinks of every artist not in the cache yet (0 when it has no item). Resumable."""
+    """Ask Wikidata for the sitelinks of every artist not in the cache yet (0 when it has no item). Resumable.
+    Wikidata is asked by MBID: a person only Discogs knows ("discogs:<id>", discogs_members.py) is left out."""
     fame = json.loads(path.read_text()) if path.exists() else {}
-    todo = sorted(set(ids) - set(fame))
+    todo = sorted(i for i in set(ids) - set(fame) if not i.startswith("discogs:"))
     ua = {"User-Agent": "banded puzzle generator (https://banded.fm)", "Accept": "application/sparql-results+json"}
     for k in range(0, len(todo), batch):
         chunk = todo[k:k + batch]

@@ -25,21 +25,41 @@ let loadingPromise: Promise<DB> | null = null;
  * Which format the loaded graph is in. Since December 2026 edges hold artist numbers and type codes
  * (scripts/graph_schema.py: `slim`); before, they held MBIDs and type names. Both are read, so an older file (a
  * cached copy, or a rollback on the CDN) still works. `count`: whether edges have their count column (very old
- * graphs don't).
+ * graphs don't). `redirects`: whether it has the redirects table (old artist id -> current one, e.g. a Discogs
+ * person MusicBrainz has since added: src/db/artistIds.ts).
  */
-let format = { slim: true, count: true };
+let format = { slim: true, count: true, redirects: false };
 
 function formatOf(instance: DB): typeof format {
   const has = (sql: string) => instance.exec(sql).length > 0;
   return {
     slim: has("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'rel_types'"),
     count: instance.exec("PRAGMA table_info(edges)")[0]?.values.some((r) => r[1] === "count") ?? false,
+    redirects: has("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'redirects'"),
   };
+}
+
+/**
+ * Relationship types the app shows as another: a Discogs membership (member_discogs: Discogs doesn't say who has
+ * left) reads as member_of everywhere, game included. Renamed in the loaded copy's rel_types, so every query sees
+ * it; the file keeps its own type (scripts/graph_schema.py).
+ */
+const REL_ALIASES: Record<string, string> = { member_discogs: "member_of" };
+
+function aliasRelTypes(instance: DB): void {
+  for (const [from, to] of Object.entries(REL_ALIASES)) {
+    try {
+      instance.run("UPDATE rel_types SET name = ? WHERE name = ?", [to, from]);
+    } catch {
+      /* a file whose rel_types names are unique, so without these types anyway */
+    }
+  }
 }
 
 /** Use this graph (tests: a database built in memory, in either format). */
 export function useGraphDb(instance: DB): void {
   format = formatOf(instance);
+  if (format.slim) aliasRelTypes(instance);
   db = instance;
   nameIndex = null;
 }
@@ -207,11 +227,15 @@ function matchNames(query: string, limit: number): string[] {
 }
 
 /**
- * Look up a node by ID.
+ * Look up a node by ID. An id the graph has redirected (a Discogs person MusicBrainz has since added, see
+ * src/db/artistIds.ts) finds the artist under its current id.
  */
 export function findNodeById(id: string): NodeRecord | null {
   if (!db) return null;
-  const stmt = db.prepare("SELECT id, name, type FROM nodes WHERE id = ?");
+  const sql = format.redirects
+    ? "SELECT id, name, type FROM nodes WHERE id = ?1 OR id = (SELECT new FROM redirects WHERE old = ?1) LIMIT 1"
+    : "SELECT id, name, type FROM nodes WHERE id = ?";
+  const stmt = db.prepare(sql);
   stmt.bind([id]);
   if (stmt.step()) {
     const row = stmt.getAsObject() as unknown as NodeRecord;
@@ -267,7 +291,11 @@ export function getRelDegree(nodeId: string, relType: string, types: string[]): 
         `) GROUP BY id, rel_type`,
       [...types, ...types]
     )[0]?.values ?? [];
-    for (const [id, t, n] of rows) counts.set(`${id as string}|${t as string}`, n as number);
+    for (const [id, t, n] of rows) {
+      // Two codes can share a name (REL_ALIASES), so add up
+      const k = `${id as string}|${t as string}`;
+      counts.set(k, (counts.get(k) ?? 0) + (n as number));
+    }
     relDegrees = { db, key, counts };
   }
   return relDegrees.counts.get(`${nodeId}|${relType}`) ?? 0;

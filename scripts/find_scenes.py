@@ -137,13 +137,14 @@ DEFAULT_MBDUMP = ROOT / "scripts" / "data" / "mbdump"
 
 RADIUS_KM = 45             # Long Beach and Anaheim are LA; Liverpool (50 km) is not Manchester
 MIN_CITY_SHOWS = 1000      # --all: a metro's main city has at least this many shows
-REL_WEIGHT = {"member_of": 3, "former_member_of": 3, "support_musician": 2, "opened_for": 2, "produced_for": 1}
+REL_WEIGHT = {"member_of": 3, "former_member_of": 3, "member_discogs": 3, "support_musician": 2, "opened_for": 2,
+              "produced_for": 1}
 CREDIT_CAP = 3             # collaborated_with: one per shared song credit, up to this
 BILL_CAP = 3               # one per bill shared here, up to this
 LOCAL_MIN_SHOWS = 3
 LOCAL_SHARE = 0.6
 NEARBY_KM = 150           # a town with no metro of its own counts for the nearest metro this close (Aberdeen, WA)
-MEMBER_RELS = ("member_of", "former_member_of")
+MEMBER_RELS = ("member_of", "former_member_of", "member_discogs")   # member_discogs: Discogs (discogs_members.py)
 ADOPT_WEIGHT = 3           # an artist with no city joins one with at least this much tie weight to its artists...
 ADOPT_SHARE = 2 / 3        # ...making up at least this share of all its ties
 CORE_SHARE = 1 / 3         # an artist stays in its group if that's where most of its ties are, and at least a third

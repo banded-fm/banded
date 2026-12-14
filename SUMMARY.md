@@ -389,6 +389,9 @@ scripts/
 │                           placed at their central venue → scripts/data/scenes/.
 │                           Tests: test_find_scenes.py (pytest).
 ├── seed_supabase.py      — Seeds Supabase Postgres with the same artists and edges, uncut (--dry-run counts rows).
+├── discogs_members.py    — Discogs people for both: members of groups in the graph whom MusicBrainz lacks
+│                           ("discogs:<id>", member_discogs), and redirects once MusicBrainz has them.
+│                           Tests: test_discogs_members.py.
 └── README.md             — Script documentation.
 
 supabase/
@@ -415,7 +418,8 @@ supabase/
 │   ├── 009_user_requested_data.sql — user_requested_data (setlist.fm/Pollstar data kept for banded-data).
 │   ├── 010_drop_special_purpose_artists.sql — removes [unknown], [anonymous]... and their relationships.
 │   ├── 011_retire_venue_search.sql — drops relationships' venue rows, venues and crawl_log (venue-search retired).
-│   └── 012_slim_relationships.sql — relationships by artist number and type code (rel_types), ~⅓ the size.
+│   ├── 012_slim_relationships.sql — relationships by artist number and type code (rel_types), ~⅓ the size.
+│   └── 013_discogs.sql — rel_types 6 member_discogs; artist_redirects (old discogs: id -> MBID).
 ├── config.toml           — Supabase project config.
 └── README.md             — Deployment instructions.
 
@@ -458,8 +462,10 @@ CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
 
 -- The relationship types, numbered (scripts/graph_schema.py REL_TYPES): 0 "member_of",
 -- 1 "former_member_of", 2 "support_musician", 3 "collaborated_with" / 4 "produced_for" (source sang/played
--- on, or produced, target's records), 5 "opened_for" (source opened for target; banded-data)
-CREATE TABLE rel_types (code INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+-- on, or produced, target's records), 5 "opened_for" (source opened for target; banded-data), 6 "member_discogs"
+-- (source is a member of target per Discogs, which doesn't say who has left; the app renames it member_of in its
+-- loaded copy, so it shows and plays as a member: graphDb.ts REL_ALIASES). Names aren't UNIQUE for that rename.
+CREATE TABLE rel_types (code INTEGER PRIMARY KEY, name TEXT NOT NULL);
 
 -- Edges between artists' numbers (nodes.n), not their MBIDs: an MBID is 36 characters, stored three times per
 -- edge (the table and its two indexes), and gzip can't shrink random IDs much. This took the download from
@@ -475,6 +481,11 @@ CREATE TABLE edges (
 CREATE TABLE graph_meta (key TEXT PRIMARY KEY, value TEXT);   -- build info: dump, seeds, hops; opened_for counts
 CREATE TABLE graph_meta_added_nodes (value TEXT PRIMARY KEY); -- acts it added (so a re-run can drop stale ones)
 
+-- Artist ids the graph used to have -> the id it has now. A person only Discogs knows has the id
+-- "discogs:<Discogs artist id>" (src/db/artistIds.ts); once MusicBrainz has them, their old id redirects to their
+-- MBID, so links, puzzles and saved games still find them (findNodeById follows it). Optional: older graphs lack it.
+CREATE TABLE redirects (old TEXT PRIMARY KEY, new TEXT NOT NULL);
+
 -- Indexes: edges(source), edges(target), edges(rel_type), nodes(name COLLATE NOCASE), nodes(type)
 --
 -- The pipeline (process_mb_dump.py) emits person/group nodes only (no album
@@ -487,7 +498,8 @@ CREATE TABLE graph_meta_added_nodes (value TEXT PRIMARY KEY); -- acts it added (
 
 ## Key design decisions
 
-- **SQLite in browser**: Precomputed graph loaded via sql.js WASM. ~48MB download (gzipped, kept under 74MB; loaded in the background, and resumed with Range requests when a mobile connection drops: `db/download.ts`), instant queries.
+- **Discogs adds people, never groups**: every group comes from MusicBrainz. Discogs' members of a group in the graph (monthly CC0 dump) add the people MusicBrainz doesn't have, as `discogs:<id>` persons, and memberships MusicBrainz lacks between artists it has (`member_discogs`, shown and played as `member_of`: Discogs doesn't say who has left). A same-name MusicBrainz artist already next to the group is taken to be the member; members MusicBrainz has outside the graph, groups of 40+ members and members that are groups on Discogs are skipped (`scripts/discogs_members.py`). December 2026: +90,694 people, +150,318 links, 47.5 → 54.6 MB.
+- **SQLite in browser**: Precomputed graph loaded via sql.js WASM. ~55MB download (gzipped, kept under 74MB; loaded in the background, and resumed with Range requests when a mobile connection drops: `db/download.ts`), instant queries.
 - **Lazy graph loading**: Pages never wait for the graph download. It starts in the background after the first render (`preloadDb()` in `main.tsx`), and until it finishes `graphSource.ts` and the tiered access answer from Postgres `graph-neighbors`, which holds every artist. After it finishes they still ask Postgres for an artist the browser graph doesn't have (it's cut to fit the download), so Explore and Discover find e.g. Zach Bryan whether or not the download has finished. An artist Postgres doesn't have either comes live from MusicBrainz (`api/musicbrainzSubgraph.ts`, shared with the tiered access), so anything the search dropdown offers can be explored. Those requests pass `log=0`, so nothing is added to `search_misses` while the graph is downloading. Postgres only returns 1-hop neighborhoods, so Connection scores computed before the download finishes can be less precise. Play renders immediately too: today's puzzle, a random puzzle and any listed puzzle (including a shared one) show their start, end and par at once from puzzles.json, a saved game comes back in full, and a shared custom game shows its start and end when they are curated artists; the moves come from Postgres until it arrives (`game/walk.ts`), so only a new custom game's path waits for the graph.
 - **Gzip auto-detection**: Checks first 2 bytes for gzip magic number (1f 8b). Decompresses manually if browser didn't (GitHub Pages). Skips if Vite already decompressed (Content-Encoding: gzip).
 - **Game restricted to band relationships**: BFS and valid moves only use member_of, former_member_of, support_musician. Collaborations and opened_for are not used in gameplay (too loose a tie for the puzzle).
@@ -570,7 +582,8 @@ PostgreSQL database on Supabase (free tier, 500MB). Stores the full graph: artis
 **Schema** (`supabase/migrations/`):
 - `artists` — mbid, name, type, disambiguation, country, area (migration 004), genre_ids (migration 006: ids into `genres`, most voted first), id (migration 012: the artist's number, numbered automatically; `relationships` uses it)
 - `genres` — id, name: the MusicBrainz genres artists use (replaced on each seed; ids follow MusicBrainz's sorted genre list)
-- `rel_types` — code, name: the relationship types (migration 012; the same codes as the browser graph's `scripts/graph_schema.py`)
+- `rel_types` — code, name: the relationship types (migration 012; the same codes as the browser graph's `scripts/graph_schema.py`; 6 member_discogs from migration 013, answered as member_of)
+- `artist_redirects` — old_id, new_id (migration 013): a discogs: artist id -> the MBID MusicBrainz has since given the person; graph-neighbors follows it. Discogs people are `artists` rows with mbid `discogs:<id>`.
 - **Access**: row-level security is on for every table (migration 008) with no policy for `anon` / `authenticated`, so the public API key reads and writes nothing. The edge functions use the service role (bypasses RLS); the seed scripts connect as the owner; `concertdb_misses` reads `search_misses` through its own policy.
 - `relationships` — source_id, target_id (artist numbers, `artists.id`), rel_type (a `rel_types` code), count; keyed on (source_id, target_id, rel_type), indexed on target_id. Migration 012 changed them from MBIDs and type names as text (about a third of the size). Seeded: band relationships and `collaborated_with` / `produced_for` (count = song credits). Album table and per-album credit rows removed in migration 005; venue rows (`played_at`, `toured_with`), `venues` and `crawl_log` removed in migration 011 with venue-search.
 - `search_misses` — query, source, created_at (tracks unknown artist lookups)

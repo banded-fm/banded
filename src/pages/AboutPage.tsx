@@ -2,6 +2,7 @@ import { SwissLine } from "../components/SwissLine";
 
 const MUSICBRAINZ = "https://musicbrainz.org";
 const SETLISTFM = "https://www.setlist.fm";
+const DISCOGS = "https://www.discogs.com";
 const SUPPORT = "support@banded.fm";
 const KOFI = "https://ko-fi.com/banded";
 
@@ -44,7 +45,8 @@ export function AboutPage() {
         <h2 style={styles.heading}>How it works</h2>
         <p style={styles.paragraph}>
           Banded is powered by a precomputed graph database built from <A href={MUSICBRAINZ}>MusicBrainz</A>{" "}
-          data dumps (artist relationships, group members, recording credits) and concert data
+          data dumps (artist relationships, group members, recording credits), group members
+          from <A href={DISCOGS}>Discogs</A> that MusicBrainz doesn't have yet, and concert data
           from <A href={SETLISTFM}>Setlist.fm</A> (venues, concert history). I also have
           an <A href="https://github.com/banded-fm/banded-data">offline data collection job</A> that scrapes
           the internet to find data through the internet that is missing from MusicBrainz and Setlist.fm.

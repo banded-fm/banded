@@ -2,15 +2,19 @@
 The browser graph's SQLite schema (public/graph.db.gz), for the scripts that write and read it.
 
     nodes(n INTEGER PRIMARY KEY, id TEXT UNIQUE, name TEXT, type TEXT, disambiguation TEXT, area TEXT, genres TEXT)
-        n: the artist's number in this file; id: its MusicBrainz ID
+        n: the artist's number in this file; id: its MusicBrainz ID, or "discogs:<id>" for a person only Discogs
+        knows (scripts/discogs_members.py)
         type: "person", "group"; disambiguation/area NULL when MusicBrainz has none
         genres: genre ids, most voted first ("12,45,301"); NULL when none
-    rel_types(code INTEGER PRIMARY KEY, name TEXT UNIQUE): REL_TYPES, numbered
+    rel_types(code INTEGER PRIMARY KEY, name TEXT): REL_TYPES, numbered. Not UNIQUE: the app renames
+        member_discogs (a Discogs membership; Discogs doesn't say who has left) to member_of in its loaded copy
     edges(source INTEGER, target INTEGER, rel_type INTEGER, count INTEGER)
         source/target: nodes.n; rel_type: rel_types.code
         count: song credits for collaborated_with / produced_for, shows for opened_for; NULL for band edges
     genres(id INTEGER PRIMARY KEY, name TEXT): the genres the nodes use
     graph_meta(key TEXT PRIMARY KEY, value TEXT)
+    redirects(old TEXT PRIMARY KEY, new TEXT): an artist id the graph used to have -> the id it has now (a
+        discogs: person MusicBrainz has since added), so links, puzzles and saved games still find them
 
 Edges hold the artists' numbers and a type code, not their MusicBrainz IDs and the type's name: that makes the
 download less than half the size. An MBID is 36 characters, stored three times per edge (the table and its two
@@ -19,15 +23,18 @@ indexes), and gzip can't shrink random IDs much.
 import sqlite3
 from typing import Iterable
 
-REL_TYPES = ("member_of", "former_member_of", "support_musician", "collaborated_with", "produced_for", "opened_for")
+# Codes are positions: append new types, never reorder (Supabase's rel_types uses the same codes).
+REL_TYPES = ("member_of", "former_member_of", "support_musician", "collaborated_with", "produced_for", "opened_for",
+             "member_discogs")
 
 TABLES = """
 CREATE TABLE nodes (n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, name TEXT NOT NULL, type TEXT NOT NULL,
                     disambiguation TEXT, area TEXT, genres TEXT);
-CREATE TABLE rel_types (code INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+CREATE TABLE rel_types (code INTEGER PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE edges (source INTEGER NOT NULL, target INTEGER NOT NULL, rel_type INTEGER NOT NULL, count INTEGER);
 CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE graph_meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE redirects (old TEXT PRIMARY KEY, new TEXT NOT NULL);
 """
 
 INDEXES = """
@@ -76,3 +83,10 @@ def add_edges(conn: sqlite3.Connection, rows: Iterable[tuple]) -> int:
     if added != wanted:
         raise ValueError(f"{wanted - added} of {wanted} edges name an artist that isn't in nodes")
     return added
+
+
+def add_redirects(conn: sqlite3.Connection, rows: Iterable[tuple[str, str]]) -> int:
+    """(old id, current id) rows whose current id is in nodes (others are dropped). Returns how many went in."""
+    before = conn.execute("SELECT COUNT(*) FROM redirects").fetchone()[0]
+    conn.executemany("INSERT OR REPLACE INTO redirects (old, new) SELECT ?, id FROM nodes WHERE id = ?", rows)
+    return conn.execute("SELECT COUNT(*) FROM redirects").fetchone()[0] - before
