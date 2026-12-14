@@ -141,7 +141,10 @@ The list is longer than it needs to be so that it can be edited safely:
   5 December 2026 dump and banded-data's opener links (28,123, up from 6,527), keeping
   every day's pair: 75 pairs no longer had a known path of 3–5 hops and were replaced in
   place, 69 got a shorter par and 97 a different path of the same length. Openers make
-  many connections shorter: 4-hop days went from 139 to 68, and the one 5-hop day is gone. Puzzles don't change
+  many connections shorter: 4-hop days went from 139 to 68, and the one 5-hop day is gone. Refreshed again on
+  14 December 2026, with Discogs' group members (90,694 people, 150,318 links) and 30,304 opener links: 14 future days
+  were replaced (the closer pairs came through new opener links, not Discogs), 2 pars changed, none already played.
+  Puzzles don't change
   on their own when the graph is rebuilt: `npm run update-puzzles` refreshes them (see
   Regenerating).
 - **Endpoints:** they are still the 148 curated artists. These are very central, so
