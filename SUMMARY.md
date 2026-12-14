@@ -34,7 +34,7 @@ Data pipeline (offline, run manually):
         → SQLite database: nodes (persons, groups) + edges + graph_meta
         → If graph.db.gz > 74 MB: rebuilt with one hop fewer around banded-data's
           artists until it fits (Supabase keeps the full set)
-        → Output: public/graph.db.gz (~48MB, committed to repo; also uploaded to R2 for Cloudflare)
+        → Output: public/graph.db.gz (~55MB, not in git: npm run upload-graph publishes it to R2, which the site loads)
         → seed_supabase.py writes the same artists and edges (uncut) to Postgres
     banded-data ledger (~/banded-data/data/ledger.sqlite, read-only)
         → scripts/add_concertdb_edges.py adds opener → headliner "opened_for" edges
@@ -428,7 +428,7 @@ docs/
 └── SPACE_SAVING.md       — Ideas for reducing database storage if needed.
 
 public/
-├── graph.db.gz           — Precomputed SQLite graph (committed, ~48MB).
+├── graph.db.gz           — Precomputed SQLite graph, a local build (~55MB; not in git: R2 serves the published one).
 ├── favicon.ico / favicon.svg / apple-touch-icon.png — the "dd" mark: ICO (16, 32, 48 px), square SVG, 180 px PNG on paper for iOS.
 ├── .assetsignore         — Keeps graph.db.gz out of the Cloudflare upload (25 MiB asset cap).
 ├── _redirects            — Cloudflare redirects: /proximity → /connection (301; the page was called Proximity).
@@ -517,8 +517,8 @@ CREATE TABLE redirects (old TEXT PRIMARY KEY, new TEXT NOT NULL);
 - **Concert ties from banded-data**: `scripts/add_concertdb_edges.py` reads the banded-data ledger (read-only; data flows one way, banded-data never reads the graph) and adds one `opened_for` edge per (opener, headliner) pair: both matched to MusicBrainz, not a festival, not cancelled, billing confidence ≥ 0.4. Every act in these pairs has a concert, so the build's banded-data seeds already put it in the graph; an act missing from an older or trimmed graph is added as a node (name, type, disambiguation; no area). `graphDb.getNeighbors` reports each edge's direction (`outgoing`) so Explore draws opener → headliner; Connection weighs `opened_for` at 0.45 (placeholder, below band ties, above a single album credit) and labels "opened for / headlined". The game counts it as a move like every other link. Postgres (`graph-neighbors`) doesn't have these edges yet.
 - **Same-type pairs**: Game always pairs person↔person or group↔group.
 - **Vite base (host-aware)**: `vite.config.ts` sets `base` by precedence: explicit `DEPLOY_BASE` env var → Cloudflare build (`WORKERS_CI` from Workers Builds, or `CF_PAGES` from Pages) → `/` → other production builds (the local preview) `/banded/` → dev `/`. Cloudflare serves at the domain root, so the `/banded/` base there causes a blank page (404'd assets) — hence the auto-detection. It also inlines the R2 graph URL on Cloudflare builds (see `__GRAPH_DB_CDN_URL__`), since static-assets-only Workers can't hold env vars.
-- **graph.db.gz loader (local-first, CDN fallback)**: `graphDb.ts` tries the same-origin committed file first, then falls back to the CDN URL (`VITE_GRAPH_DB_URL` or the build-time `__GRAPH_DB_CDN_URL__`) if the local file is missing/HTML-fallback. Cloudflare builds (`__ASSETS_ON_CDN__`) skip the same-origin try for graph.db.gz and scenes.json, which they never deploy, so there's no 404 on every visit. On Cloudflare the local file is excluded from upload via `public/.assetsignore` (25 MiB asset cap), so it loads from R2.
-- **graph.db.gz committed to repo**: Deployed with the site, same origin = no CORS. Fits GitHub's 100MB file limit. **Cloudflare Pages caps static assets at 25 MiB**, below the file size — to deploy there, host `graph.db.gz` on a CDN and set `VITE_GRAPH_DB_URL` (see `docs/CDN_HOSTING.md`). `graphDb.ts` uses `VITE_GRAPH_DB_URL || same-origin file`. **GitHub Releases was tried and rejected**: release-asset URLs 302-redirect to `objects.githubusercontent.com` without reliable `Access-Control-Allow-Origin`, so cross-origin `fetch` fails CORS. Use Cloudflare R2 (free egress, controllable CORS policy, serves raw gzip bytes so the magic-number decompression path still works) or jsDelivr.
+- **graph.db.gz loader (local-first, CDN fallback)**: `graphDb.ts` tries a same-origin local build first, then falls back to the CDN URL (`VITE_GRAPH_DB_URL` or the build-time `__GRAPH_DB_CDN_URL__`) if the local file is missing/HTML-fallback. Cloudflare never deploys the file, so there the same-origin try gets the app's index.html (one ~0.1 s request; `download.ts` sees `text/html`) and moves on to R2; scenes.json the same way. On Cloudflare the local file is excluded from upload via `public/.assetsignore` (25 MiB asset cap), so it loads from R2.
+- **graph.db.gz on R2, not in git** (December 2026): it was committed until then (16 versions, which stay in git's history). **Cloudflare caps static assets at 25 MiB**, below the file size, so the site always loaded it from R2 (`https://cdn.banded.fm/graph.db.gz`, see `docs/CDN_HOSTING.md`); a local build in `public/graph.db.gz` takes precedence in local dev and for the scripts, which download the published one when it's missing (`graph_schema.local_graph`, `npm run fetch-graph`). **GitHub Releases was tried and rejected**: release-asset URLs 302-redirect to `objects.githubusercontent.com` without reliable `Access-Control-Allow-Origin`, so cross-origin `fetch` fails CORS. Use Cloudflare R2 (free egress, controllable CORS policy, serves raw gzip bytes so the magic-number decompression path still works) or jsDelivr.
 - **License and ownership**: Rahul Jaisimha owns Banded. The code is under the Functional Source License (FSL-1.1-MIT, `LICENSE.md`): any use but a competing commercial product or service, each version MIT two years after release (versions up to `6603378` were MIT and stay so). Contributors sign `CLA.md` (CLA Assistant, on their first PR): they keep their copyright and give the owner a broad license, including relicensing and commercial use. Third-party data keeps its own terms (MusicBrainz: core CC0, tags and genres CC BY-NC-SA; setlist.fm; Pollstar). The site and `llms.txt` say "source code is public", not "open source" (FSL isn't an OSI license).
 - **Mostly client-side**: The site is static (Cloudflare) and graph queries run in the browser. Network calls are limited to Supabase edge functions (venue search, Tier-2 graph lookups, miss reporting), MusicBrainz (Tier-3 fallback) and Pollstar (concerts).
 - **No Spotify import**: removed. Since February 2026 Spotify's Development Mode allows at most 5 allow-listed users, and Extended Quota Mode is only for established businesses, so a public Spotify top-artists import isn't possible (the About page's FAQ explains this to users).
@@ -536,14 +536,14 @@ npm run dev
 # Access at http://localhost:5173/
 ```
 
-Requires `public/graph.db.gz` — either committed in repo or regenerated:
+Loads the published graph from R2 unless there's a local build in `public/graph.db.gz` (`npm run fetch-graph`, or regenerate):
 
 ```bash
 brew install zstd
 python3 scripts/process_mb_dump.py
 ```
 
-When hosting the graph on R2 (Cloudflare), re-upload after a regen:
+Publish a regenerated graph to R2 (what the site loads):
 
 ```bash
 npm run add-concerts   # refresh the "opened_for" edges from the banded-data ledger

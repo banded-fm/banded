@@ -66,7 +66,7 @@ npm install
 npm run dev
 ```
 
-The app requires `public/graph.db.gz` (generated from MusicBrainz data, committed to the repo). To regenerate:
+The app loads the graph (`graph.db.gz`, built from MusicBrainz and Discogs data) from Cloudflare R2, `https://cdn.banded.fm/graph.db.gz`; it isn't in the repo. A local build in `public/graph.db.gz` takes precedence (`npm run fetch-graph` downloads the published one there; the scripts that read the graph do that themselves when it's missing). To rebuild it:
 
 ```bash
 brew install zstd
@@ -99,7 +99,7 @@ The code is licensed under the [Functional Source License, Version 1.1, MIT Futu
 
 Versions up to and including commit [`6603378`](https://github.com/banded-fm/banded/commit/6603378) (December 2026) were released under the MIT license and remain available under it.
 
-The license covers Banded's own code and content. Data from other sources keeps its own terms: the graph (`public/graph.db.gz`) is built from [MusicBrainz](https://musicbrainz.org/doc/About/Data_License) data, whose core data is CC0 and whose tags and genres are CC BY-NC-SA 3.0, and concert data comes from setlist.fm and Pollstar under their terms. The "Banded" name and logo are not licensed for use as your own branding.
+The license covers Banded's own code and content. Data from other sources keeps its own terms: the graph (`graph.db.gz`) is built from [MusicBrainz](https://musicbrainz.org/doc/About/Data_License) data, whose core data is CC0 and whose tags and genres are CC BY-NC-SA 3.0, and from [Discogs](https://www.discogs.com/data/) data (CC0), and concert data comes from setlist.fm and Pollstar under their terms. The "Banded" name and logo are not licensed for use as your own branding.
 
 ## Testing
 

@@ -126,6 +126,7 @@ def main(argv=None) -> int:
     p.add_argument("--graph", type=Path, default=DEFAULT_GRAPH, help="graph.db.gz, updated in place")
     p.add_argument("--min-conf", type=float, default=0.4)
     args = p.parse_args(argv)
+    args.graph = graph_schema.local_graph(args.graph)   # the published graph when there's no local build
     if not args.ledger.exists():
         print(f"no banded-data ledger at {args.ledger} (set --ledger or $CONCERTDB_LEDGER)", file=sys.stderr)
         return 1

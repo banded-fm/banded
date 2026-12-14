@@ -39,14 +39,15 @@ export default defineConfig(({ mode }) => {
     process.env.DEPLOY_BASE ??
     (isCloudflareBuild ? "/" : mode === "production" ? "/banded/" : "/");
 
-  // CDN URL for the graph DB. Cloudflare's static-assets-only Worker can't hold
-  // env vars, so we can't rely on VITE_GRAPH_DB_URL being set there. Instead,
-  // default to the R2 bucket's custom domain on Cloudflare builds (cached by
-  // Cloudflare; the bucket's r2.dev URL is off). An explicit VITE_GRAPH_DB_URL
-  // env var still overrides.
-  const CLOUDFLARE_R2_GRAPH_URL = "https://cdn.banded.fm/graph.db.gz";
-  const graphDbCdnUrl =
-    process.env.VITE_GRAPH_DB_URL ?? (isCloudflareBuild ? CLOUDFLARE_R2_GRAPH_URL : "");
+  // CDN URL for the graph DB: the published graph on the R2 bucket's custom
+  // domain (the bucket's r2.dev URL is off). The graph isn't in git, so every
+  // build has it. Every build tries a same-origin public/graph.db.gz first (a
+  // local build, or npm run fetch-graph) and falls back to it; Cloudflare never
+  // deploys the file, so there that's one small request answered with the app's
+  // index.html (~0.1 s) before the CDN. An explicit VITE_GRAPH_DB_URL env
+  // var still overrides.
+  const PUBLISHED_GRAPH_URL = "https://cdn.banded.fm/graph.db.gz";
+  const graphDbCdnUrl = process.env.VITE_GRAPH_DB_URL ?? PUBLISHED_GRAPH_URL;
 
   return {
     plugins: [react(), pageHtmlFiles()],
@@ -54,9 +55,6 @@ export default defineConfig(({ mode }) => {
     define: {
       // Inlined at build; read in src/db/graphDb.ts.
       __GRAPH_DB_CDN_URL__: JSON.stringify(graphDbCdnUrl),
-      // Cloudflare builds don't deploy graph.db.gz or scenes.json (public/.assetsignore; scenes.json is
-      // gitignored), so the app asks the CDN straight away rather than getting a 404 from its own origin first.
-      __ASSETS_ON_CDN__: JSON.stringify(isCloudflareBuild && Boolean(graphDbCdnUrl)),
     },
   };
 });

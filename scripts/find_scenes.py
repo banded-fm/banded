@@ -318,7 +318,12 @@ def load_graph(conn: sqlite3.Connection) -> Graph:
 
 
 def open_graph(path: Path) -> tuple[sqlite3.Connection, Path | None]:
-    """A graph.db, or a graph.db.gz decompressed to a temporary file (returned, to delete after)."""
+    """A graph.db, or a graph.db.gz decompressed to a temporary file (returned, to delete after). The default graph
+    is downloaded from the CDN first when there's no local build (graph_schema.local_graph)."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import graph_schema
+    path = graph_schema.local_graph(path)
     with open(path, "rb") as f:
         gz = f.read(2) == b"\x1f\x8b"
     if not gz:

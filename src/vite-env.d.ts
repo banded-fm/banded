@@ -14,9 +14,7 @@ interface ImportMeta {
 }
 
 /**
- * Build-time graph DB CDN URL, injected by vite.config.ts `define`.
- * Empty string when not building for a CDN host (e.g. GitHub Pages / dev).
+ * Build-time graph DB CDN URL (the published graph on R2), injected by vite.config.ts `define`.
+ * Local dev tries a local public/graph.db.gz first and falls back to it.
  */
 declare const __GRAPH_DB_CDN_URL__: string;
-/** True on Cloudflare builds: graph.db.gz and scenes.json are only on the CDN (vite.config.ts). */
-declare const __ASSETS_ON_CDN__: boolean;
