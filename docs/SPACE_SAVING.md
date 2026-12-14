@@ -1,6 +1,7 @@
 # Space-Saving Ideas for Database
 
-If the Supabase free tier (500MB) is exceeded, these options can reduce storage without losing functionality:
+If the Supabase free tier (500MB) is exceeded, these options can reduce storage without losing functionality.
+December 2026: 219 MB, after 1 and 5 were done and with the Discogs people added.
 
 ## 1. Flatten album credits to artist→artist (saves ~200-250MB) — done
 
@@ -38,9 +39,10 @@ Instead of storing all 736 album credits for a session musician like Ron Carter,
 
 Only keep `producer`, `vocal`, `instrument`. The technical roles (mix, engineer, recording) are weak signals for scene connection and account for ~30% of album credit rows.
 
-## 5. Integer IDs for relationships
+## 5. Integer IDs for relationships — done
 
-Replace 36-char UUID text in `source_id`/`target_id` with integer foreign keys. Each relationship row shrinks from ~100 bytes to ~30 bytes. Requires adding surrogate integer PKs to entity tables.
+Done in migration 012: `relationships` holds artist numbers (`artists.id`) and a type code (`rel_types`), ~40 bytes a
+row, keyed on (source_id, target_id, rel_type). 299 MB → 74 MB; the database went from 410 MB to 173 MB.
 
 ## 6. Deduplicate similar relationships
 
@@ -50,12 +52,7 @@ If an artist has both `vocal` and `instrument` credits on the same album, collap
 
 Store top 100K most-connected artists in Supabase (hot data). Keep the full dataset in a cold store (S3 + SQLite file) for rare queries.
 
-## 8. Drop idx_rels_unique after seeding (saves ~100MB)
+## 8. Drop idx_rels_unique after seeding — no longer applies
 
-The unique constraint index on `(source_id, target_id, rel_type)` is only needed during import to prevent duplicates. After seeding is complete, drop it to reclaim ~100MB. Re-create before any future re-seed.
-
-```sql
-DROP INDEX idx_rels_unique;
--- To recreate later:
--- CREATE UNIQUE INDEX idx_rels_unique ON relationships(source_id, target_id, rel_type);
-```
+That index (on the MBID text columns, 143 MB) is gone with migration 012; the table's key on the artist numbers is
+what keeps rows unique now, and the seed needs it.

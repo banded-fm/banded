@@ -121,14 +121,15 @@ After re-running `scripts/process_mb_dump.py`, re-upload the new `graph.db.gz`
 to the bucket (overwrite the object). The app reads both the current format (artist numbers in edges,
 `scripts/graph_schema.py`, since December 2026) and the older one (MBIDs in edges), so a cached older copy still
 works. An app from before December 2026 can't read the current format: deploy the app before uploading a file in
-a new format. Two npm scripts automate this:
+a new format.
 
 ```bash
-npm run upload-graph   # upload existing public/graph.db.gz to R2
-npm run regen-graph    # regenerate the graph, then upload in one step
+npm run regen-graph    # rebuild the graph (MusicBrainz + Discogs, banded-data's openers) and refresh the puzzles
+npm run upload-graph   # then publish public/graph.db.gz to R2
 ```
 
-They wrap:
+`regen-graph` doesn't upload: check the build (and commit the refreshed `src/game/puzzles.json`) first.
+`upload-graph` wraps:
 
 ```
 wrangler r2 object put musicscenemap-graph/graph.db.gz \
