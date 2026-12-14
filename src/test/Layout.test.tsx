@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "../components/Layout";
 import { HomePage } from "../pages/HomePage";
 
-const FOOTER = ["Data from MusicBrainz, setlist.fm and Pollstar.", "Connections and shows may be missing due to incomplete data."];
+const FOOTER = ["Data from MusicBrainz, Discogs, setlist.fm and Pollstar.", "Connections and shows may be missing due to incomplete data."];
 
 function render(path: string) {
   return renderToStaticMarkup(

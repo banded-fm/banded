@@ -119,13 +119,16 @@ function json(body: unknown, status = 200): Response {
 }
 
 // rel_types: code -> name (the same codes as the browser graph's scripts/graph_schema.py). Fixed, so kept.
+// A Discogs membership (member_discogs: Discogs doesn't say who has left) is answered as member_of, as the app
+// shows it (src/db/graphDb.ts REL_ALIASES).
+const REL_ALIASES: Record<string, string> = { member_discogs: "member_of" };
 let relNames: Map<number, string> | null = null;
 
 async function relTypeNames(): Promise<Map<number, string>> {
   if (relNames) return relNames;
   const { data, error } = await supabase.from("rel_types").select("code, name");
   if (error) throw new Error(error.message);
-  relNames = new Map((data ?? []).map((r: { code: number; name: string }) => [r.code, r.name]));
+  relNames = new Map((data ?? []).map((r: { code: number; name: string }) => [r.code, REL_ALIASES[r.name] ?? r.name]));
   return relNames;
 }
 
@@ -169,6 +172,14 @@ function better(a: Link, b: Link): boolean {
 }
 
 const CHUNK = 200;   // neighbor rows fetched per IN list
+
+/** The artist an old id now points to (a Discogs person MusicBrainz has since added: migration 013), if any. */
+async function redirected(id: string): Promise<ResolvedArtist | null> {
+  const { data: r, error } = await supabase.from("artist_redirects").select("new_id").eq("old_id", id).maybeSingle();
+  if (error || !r) return null;   // error: migration 013 not run yet
+  const { data } = await supabase.from("artists").select("id, mbid, name, type").eq("mbid", r.new_id).limit(1).maybeSingle();
+  return data ?? null;
+}
 
 /** The artist's 1-hop neighbors, both directions: one entry per neighbor (see REL_PRIORITY). */
 async function fetchNeighbors(artist: ResolvedArtist): Promise<Neighbor[]> {
@@ -230,7 +241,7 @@ serve(async (req) => {
     let artist: ResolvedArtist | null = null;
     if (mbid) {
       const { data } = await supabase.from("artists").select("id, mbid, name, type").eq("mbid", mbid).limit(1).maybeSingle();
-      artist = data ?? null;
+      artist = data ?? (await redirected(mbid));
     } else if (name) {
       const { data } = await supabase.from("artists").select("id, mbid, name, type").ilike("name", name).limit(1).maybeSingle();
       artist = data ?? null;

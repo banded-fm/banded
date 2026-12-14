@@ -18,7 +18,10 @@ Writes:
                    on (produced_for, collaborated_with; `count` = song credits), and
                    opener -> headliner from the banded-data ledger (opened_for; `count` =
                    shows; the pairs add_concertdb_edges.py adds to the browser graph).
-                   Opener links the ledger no longer has are deleted.
+                   Opener links the ledger no longer has are deleted. And members of seeded
+                   groups from Discogs (member_discogs; discogs_members.py).
+  artist_redirects — an old discogs: artist id -> the MBID MusicBrainz has since given them
+                   (migration 013). Discogs people and links no longer found are deleted.
 
 No album table and no per-album credit rows (migration 005 removes the old ones).
 
@@ -42,6 +45,7 @@ except ImportError:
 sys.path.insert(0, str(Path(__file__).parent))
 import process_mb_dump as mb  # noqa: E402
 import add_concertdb_edges as cdb  # noqa: E402
+import discogs_members as dm  # noqa: E402
 
 BATCH_SIZE = 5000
 OPENER_MIN_CONF = 0.4   # as add_concertdb_edges.py's default
@@ -103,6 +107,55 @@ def insert(conn, sql, rows, label):
     conn.commit()
     print(f"  Done: {count} {label}")
     return count
+
+
+def seed_discogs(conn, artists, relationships, reachable, owners, kept, by_gid):
+    """Members of seeded groups from Discogs (discogs_members.py): people MusicBrainz doesn't have, as artists
+    "discogs:<id>", and member_discogs links; redirects for people MusicBrainz has since added; and the Discogs
+    people and links no longer found, deleted. Needs migration 013."""
+    print("\nSeeding Discogs members...")
+    cur = conn.cursor() if conn is not None else None
+    if cur is not None:
+        cur.execute("SELECT 1 FROM rel_types WHERE name = %s", (dm.REL_TYPE,))
+        if cur.fetchone() is None:
+            sys.exit("ERROR: run supabase/migrations/013_discogs.sql first (rel_types has no member_discogs)")
+    seeded = reachable | owners
+    types = {g: mb.node_type(by_gid[g]["type"]) for g in seeded if g in by_gid}
+    edges = [*mb.band_edges(relationships, artists, reachable), *kept]
+    discogs = dm.Discogs.load(artists)
+    people, links, stats = discogs.match(types, edges)
+    dm.report(people, links, stats)
+    ids = {d: f"{dm.PREFIX}{d}" for d in people}
+    insert(conn, ARTIST_UPSERT, ((ids[d], name, "person", None, None, None, None) for d, (name, _) in people.items()),
+           "Discogs people")
+    pairs = [(ids[d], g) for d, (_, groups) in people.items() for g in groups] + sorted(links)
+    insert(conn, REL_UPSERT, ((m, g, dm.REL_TYPE, 1) for m, g in pairs), "Discogs member links")
+    if cur is None:
+        return
+    cur.execute("SELECT mbid FROM artists WHERE mbid LIKE %s", (dm.PREFIX + "%",))
+    before = {r[0] for r in cur.fetchall()}
+    cur.execute("SELECT old_id, new_id FROM artist_redirects")
+    redirects = discogs.redirects(before, dict(cur.fetchall()), people, seeded)
+    if redirects:
+        execute_values(cur, "INSERT INTO artist_redirects (old_id, new_id) VALUES %s ON CONFLICT (old_id) DO UPDATE "
+                       "SET new_id = EXCLUDED.new_id WHERE artist_redirects.new_id IS DISTINCT FROM EXCLUDED.new_id",
+                       sorted(redirects.items()))
+    gone = sorted(before - set(ids.values()))
+    if gone:
+        cur.execute("DELETE FROM relationships WHERE source_id IN (SELECT id FROM artists WHERE mbid = ANY(%s))"
+                    " OR target_id IN (SELECT id FROM artists WHERE mbid = ANY(%s))", (gone, gone))
+        cur.execute("DELETE FROM artists WHERE mbid = ANY(%s)", (gone,))
+    cur.execute("CREATE TEMP TABLE current_discogs (source_id TEXT, target_id TEXT)")
+    execute_values(cur, "INSERT INTO current_discogs VALUES %s", pairs or [("", "")])
+    cur.execute("DELETE FROM relationships l USING rel_types r WHERE l.rel_type = r.code AND r.name = %s"
+                " AND NOT EXISTS (SELECT 1 FROM current_discogs c JOIN artists s ON s.mbid = c.source_id"
+                " JOIN artists t ON t.mbid = c.target_id WHERE s.id = l.source_id AND t.id = l.target_id)",
+                (dm.REL_TYPE,))
+    stale_links = cur.rowcount
+    cur.execute("DROP TABLE current_discogs")
+    conn.commit()
+    print(f"  {len(redirects)} redirects; removed {len(gone)} Discogs people and {stale_links} Discogs links"
+          " no longer found")
 
 
 def main():
@@ -180,6 +233,9 @@ def main():
             print(f"  Removed {cur.rowcount} opener links the ledger no longer has")
             cur.execute("DROP TABLE current_openers")
             conn.commit()
+
+    if "--no-discogs" not in sys.argv[1:]:
+        seed_discogs(conn, artists, relationships, reachable, owners, kept, by_gid)
 
     if conn:
         conn.close()

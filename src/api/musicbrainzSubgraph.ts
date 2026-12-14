@@ -1,3 +1,4 @@
+import { isDiscogsId } from "../db/artistIds";
 /**
  * An artist and its 1-hop band relationships, live from MusicBrainz: the last
  * resort for an artist neither the browser graph nor Postgres has (Explore,
@@ -19,6 +20,7 @@ export interface MBSubgraph {
 
 /** The artist (by MBID, else the best name match) and its members, bands and support relationships; null when MusicBrainz has no such artist. */
 export async function musicBrainzSubgraph({ name, id }: { name?: string; id?: string }): Promise<MBSubgraph | null> {
+  if (id && isDiscogsId(id)) return null;   // a person only Discogs knows: MusicBrainz has no such artist
   const mb = await import("./musicbrainz");
   let mbid = id;
   if (!mbid && name) {

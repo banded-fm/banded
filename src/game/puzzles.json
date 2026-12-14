@@ -1,8 +1,8 @@
 {
  "about": "Daily Six Degrees puzzles, in schedule order (day 0 = DAILY_START in src/game/puzzles.ts). path = the artists in between on the closest connection through known artists; par = path.length + 1. Day n plays puzzles[n % puzzles.length]. See PUZZLES.md.",
- "generated_at": "2026-12-09T11:09:42+00:00",
- "graph_built_at": "2026-12-09T11:04:05+00:00",
- "musicbrainz_dump": "20261205-002220",
+ "generated_at": "2026-12-14T08:07:46+00:00",
+ "graph_built_at": "2026-12-14T07:59:53+00:00",
+ "musicbrainz_dump": "20261210-162346",
  "known_editions": 10,
  "puzzles": [
   {
@@ -4595,24 +4595,24 @@
   },
   {
    "start": {
-    "id": "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8",
-    "name": "Queens of the Stone Age",
-    "type": "group"
+    "id": "63aa26c3-d59b-4da4-84ac-716b54f1ef4d",
+    "name": "Tame Impala",
+    "type": "person"
    },
    "end": {
-    "id": "f58384a4-2ad2-4f24-89c5-c7b74ae1cce7",
-    "name": "King Gizzard & the Lizard Wizard",
+    "id": "194272cc-dcc8-4640-a4a6-66da7d250d5c",
+    "name": "Osees",
     "type": "group"
    },
    "path": [
     {
-     "id": "cc0b7089-c08d-4c10-b6b0-873582c17fd6",
-     "name": "System of a Down",
+     "id": "e21857d5-3256-4547-afb3-4b6ded592596",
+     "name": "Gorillaz",
      "type": "group"
     },
     {
-     "id": "8f9d6bb2-dba4-4cca-9967-cc02b9f4820c",
-     "name": "Limp Bizkit",
+     "id": "4d2956d1-a3f7-44bb-9a41-67563e1a0c94",
+     "name": "Blondie",
      "type": "group"
     }
    ]
@@ -5373,24 +5373,24 @@
   },
   {
    "start": {
-    "id": "3798b104-01cb-484c-a3b0-56adc6399b80",
-    "name": "Rage Against the Machine",
+    "id": "83d91898-7763-47d7-b03b-b92132375c47",
+    "name": "Pink Floyd",
     "type": "group"
    },
    "end": {
-    "id": "f58384a4-2ad2-4f24-89c5-c7b74ae1cce7",
-    "name": "King Gizzard & the Lizard Wizard",
+    "id": "194272cc-dcc8-4640-a4a6-66da7d250d5c",
+    "name": "Osees",
     "type": "group"
    },
    "path": [
     {
-     "id": "0743b15a-3c32-48c8-ad58-cb325350befa",
-     "name": "blink‐182",
-     "type": "group"
+     "id": "3cbfd3e3-6d9b-4327-84ba-42cf646c98f9",
+     "name": "Billy Corgan",
+     "type": "person"
     },
     {
-     "id": "8f9d6bb2-dba4-4cca-9967-cc02b9f4820c",
-     "name": "Limp Bizkit",
+     "id": "f1106b17-dcbb-45f6-b938-199ccfab50cc",
+     "name": "New Order",
      "type": "group"
     }
    ]
@@ -5762,29 +5762,29 @@
   },
   {
    "start": {
-    "id": "83d91898-7763-47d7-b03b-b92132375c47",
-    "name": "Pink Floyd",
-    "type": "group"
+    "id": "b66771cc-45fa-4a32-b14f-5337d7223d7a",
+    "name": "D’Angelo",
+    "type": "person"
    },
    "end": {
-    "id": "f58384a4-2ad2-4f24-89c5-c7b74ae1cce7",
-    "name": "King Gizzard & the Lizard Wizard",
-    "type": "group"
+    "id": "ee953029-6de8-4c50-8d0f-215a1e4e8dd6",
+    "name": "Alex Turner",
+    "type": "person"
    },
    "path": [
     {
-     "id": "382f1005-e9ab-4684-afd4-0bdae4ee37f2",
-     "name": "2Pac",
+     "id": "8e68819d-71be-4e7d-b41d-f1df81b01d3f",
+     "name": "50 Cent",
      "type": "person"
     },
     {
-     "id": "ac9a487a-d9d2-4f27-bb23-0f4686488345",
-     "name": "Lil Wayne",
-     "type": "person"
+     "id": "b7ffd2af-418f-4be2-bdd1-22f8b48613da",
+     "name": "Nine Inch Nails",
+     "type": "group"
     },
     {
-     "id": "8f9d6bb2-dba4-4cca-9967-cc02b9f4820c",
-     "name": "Limp Bizkit",
+     "id": "ada7a83c-e3e1-40f1-93f9-3e73dbc9298a",
+     "name": "Arctic Monkeys",
      "type": "group"
     }
    ]
@@ -6156,25 +6156,30 @@
   },
   {
    "start": {
-    "id": "d15721d8-56b4-453d-b506-fc915b14cba2",
-    "name": "The Black Keys",
-    "type": "group"
+    "id": "2f58d07c-4ed6-4f29-8b10-95266e16fe1b",
+    "name": "Dave Mustaine",
+    "type": "person"
    },
    "end": {
-    "id": "f58384a4-2ad2-4f24-89c5-c7b74ae1cce7",
-    "name": "King Gizzard & the Lizard Wizard",
-    "type": "group"
+    "id": "52de022d-5401-427f-8301-ff1b8be11a7a",
+    "name": "Nigel Godrich",
+    "type": "person"
    },
    "path": [
     {
-     "id": "eeb1195b-f213-4ce1-b28c-8565211f8e43",
-     "name": "Guns N’ Roses",
+     "id": "65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab",
+     "name": "Metallica",
      "type": "group"
     },
     {
-     "id": "8ed919fb-eaee-45a1-ba99-b3ede9ca5f1d",
-     "name": "Pierce the Veil",
-     "type": "group"
+     "id": "14a4bc78-1c2d-4ca7-8d1b-9b58076a2a17",
+     "name": "Jeff Beck",
+     "type": "person"
+    },
+    {
+     "id": "0f50beab-d77d-4f0f-ac26-0b87d3e9b11b",
+     "name": "Roger Waters",
+     "type": "person"
     }
    ]
   },
@@ -9307,25 +9312,25 @@
   },
   {
    "start": {
-    "id": "153c9281-268f-4cf3-8938-f5a4593e5df4",
-    "name": "Soundgarden",
-    "type": "group"
+    "id": "8e66ea2b-b57b-47d9-8df0-df4630aeb8e5",
+    "name": "Peter Gabriel",
+    "type": "person"
    },
    "end": {
-    "id": "e21857d5-3256-4547-afb3-4b6ded592596",
-    "name": "Gorillaz",
-    "type": "group"
+    "id": "e3ea6186-7523-48de-8437-bac91bc47829",
+    "name": "Lemmy Kilmister",
+    "type": "person"
    },
    "path": [
     {
-     "id": "83b9cbe7-9857-49e2-ab8e-b57b01038103",
-     "name": "Pearl Jam",
+     "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+     "name": "Queen",
      "type": "group"
     },
     {
-     "id": "4bd95eea-b9f6-4d70-a36c-cfea77431553",
-     "name": "Alice in Chains",
-     "type": "group"
+     "id": "5e7a7026-dfc5-4aba-8496-95140716f3db",
+     "name": "Slash",
+     "type": "person"
     }
    ]
   },
@@ -9798,8 +9803,8 @@
    },
    "path": [
     {
-     "id": "5441c29d-3602-4898-b1a1-b77fa23b8e50",
-     "name": "David Bowie",
+     "id": "401c3991-b76b-499d-8082-9f2df958ef78",
+     "name": "Phil Collins",
      "type": "person"
     },
     {
@@ -10123,24 +10128,24 @@
   },
   {
    "start": {
-    "id": "83d91898-7763-47d7-b03b-b92132375c47",
-    "name": "Pink Floyd",
-    "type": "group"
+    "id": "e3ea6186-7523-48de-8437-bac91bc47829",
+    "name": "Lemmy Kilmister",
+    "type": "person"
    },
    "end": {
-    "id": "5700dcd4-c139-4f31-aa3e-6382b9af9032",
-    "name": "Kraftwerk",
-    "type": "group"
+    "id": "ff95eb47-41c4-4f7f-a104-cdc30f02e872",
+    "name": "Brian Eno",
+    "type": "person"
    },
    "path": [
     {
-     "id": "5441c29d-3602-4898-b1a1-b77fa23b8e50",
-     "name": "David Bowie",
-     "type": "person"
+     "id": "67f66c07-6e61-4026-ade5-7e782fad3a5d",
+     "name": "Foo Fighters",
+     "type": "group"
     },
     {
-     "id": "3414d446-735a-443c-931f-10634f57e5b9",
-     "name": "Usher",
+     "id": "5441c29d-3602-4898-b1a1-b77fa23b8e50",
+     "name": "David Bowie",
      "type": "person"
     }
    ]
@@ -12780,18 +12785,13 @@
    },
    "path": [
     {
-     "id": "a0b8cb9e-7532-45fe-a74c-30e7c4009a39",
-     "name": "Missy Elliott",
+     "id": "01f8343c-06e2-4f05-a137-f8ea7efa85c4",
+     "name": "Mick Jones",
      "type": "person"
     },
     {
-     "id": "ac9a487a-d9d2-4f27-bb23-0f4686488345",
-     "name": "Lil Wayne",
-     "type": "person"
-    },
-    {
-     "id": "8f9d6bb2-dba4-4cca-9967-cc02b9f4820c",
-     "name": "Limp Bizkit",
+     "id": "e21857d5-3256-4547-afb3-4b6ded592596",
+     "name": "Gorillaz",
      "type": "group"
     }
    ]
@@ -13163,8 +13163,8 @@
   },
   {
    "start": {
-    "id": "153c9281-268f-4cf3-8938-f5a4593e5df4",
-    "name": "Soundgarden",
+    "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+    "name": "Queen",
     "type": "group"
    },
    "end": {
@@ -13174,13 +13174,13 @@
    },
    "path": [
     {
-     "id": "f1106b17-dcbb-45f6-b938-199ccfab50cc",
-     "name": "New Order",
-     "type": "group"
+     "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
+     "name": "Brian May",
+     "type": "person"
     },
     {
-     "id": "860b2707-6153-4e3a-aa57-74d2b42c55b5",
-     "name": "Justice",
+     "id": "153c9281-268f-4cf3-8938-f5a4593e5df4",
+     "name": "Soundgarden",
      "type": "group"
     }
    ]
@@ -13942,13 +13942,13 @@
    },
    "path": [
     {
-     "id": "f181961b-20f7-459e-89de-920ef03c7ed0",
-     "name": "The Strokes",
+     "id": "aa7a2827-f74b-473c-bd79-03d065835cf7",
+     "name": "Franz Ferdinand",
      "type": "group"
     },
     {
-     "id": "8ed919fb-eaee-45a1-ba99-b3ede9ca5f1d",
-     "name": "Pierce the Veil",
+     "id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+     "name": "My Bloody Valentine",
      "type": "group"
     }
    ]
@@ -14331,13 +14331,13 @@
    },
    "path": [
     {
-     "id": "028e1863-cab4-4a3d-9dd9-91c682c91005",
-     "name": "The Lonely Island",
-     "type": "group"
+     "id": "309c62ba-7a22-4277-9f67-4a162526d18a",
+     "name": "Beck",
+     "type": "person"
     },
     {
-     "id": "d2db1078-c170-4e22-b261-14f3ad60a690",
-     "name": "DEVO",
+     "id": "e21857d5-3256-4547-afb3-4b6ded592596",
+     "name": "Gorillaz",
      "type": "group"
     }
    ]
@@ -14720,13 +14720,13 @@
    },
    "path": [
     {
-     "id": "75be165a-ad83-4d12-bd28-f589a15c479f",
-     "name": "Major Lazer",
+     "id": "ba0d6274-db14-4ef5-b28d-657ebde1a396",
+     "name": "The Smashing Pumpkins",
      "type": "group"
     },
     {
-     "id": "860b2707-6153-4e3a-aa57-74d2b42c55b5",
-     "name": "Justice",
+     "id": "52074ba6-e495-4ef3-9bb4-0703888a9f68",
+     "name": "Arcade Fire",
      "type": "group"
     }
    ]
@@ -15098,24 +15098,29 @@
   },
   {
    "start": {
-    "id": "ba853904-ae25-4ebb-89d6-c44cfbd71bd2",
-    "name": "Blur",
-    "type": "group"
+    "id": "b0ad6d5e-44f1-41a3-a452-1c378d350cb8",
+    "name": "Kevin Parker",
+    "type": "person"
    },
    "end": {
-    "id": "f58384a4-2ad2-4f24-89c5-c7b74ae1cce7",
-    "name": "King Gizzard & the Lizard Wizard",
-    "type": "group"
+    "id": "2f58d07c-4ed6-4f29-8b10-95266e16fe1b",
+    "name": "Dave Mustaine",
+    "type": "person"
    },
    "path": [
     {
-     "id": "0743b15a-3c32-48c8-ad58-cb325350befa",
-     "name": "blink‐182",
-     "type": "group"
+     "id": "650e7db6-b795-4eb5-a702-5ea2fc46c848",
+     "name": "Lady Gaga",
+     "type": "person"
     },
     {
-     "id": "8f9d6bb2-dba4-4cca-9967-cc02b9f4820c",
-     "name": "Limp Bizkit",
+     "id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+     "name": "Ye",
+     "type": "person"
+    },
+    {
+     "id": "65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab",
+     "name": "Metallica",
      "type": "group"
     }
    ]
@@ -19540,25 +19545,25 @@
   },
   {
    "start": {
-    "id": "153c9281-268f-4cf3-8938-f5a4593e5df4",
-    "name": "Soundgarden",
-    "type": "group"
+    "id": "022589ac-7177-460d-a178-9976cf70e29f",
+    "name": "Freddie Mercury",
+    "type": "person"
    },
    "end": {
-    "id": "52074ba6-e495-4ef3-9bb4-0703888a9f68",
-    "name": "Arcade Fire",
-    "type": "group"
+    "id": "6493ed80-8b44-49fa-91de-e7b0a0b57d6d",
+    "name": "Noel Gallagher",
+    "type": "person"
    },
    "path": [
     {
-     "id": "6d24f102-5c43-453a-8664-4ee092f441cf",
-     "name": "Brian May",
-     "type": "person"
+     "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+     "name": "Queen",
+     "type": "group"
     },
     {
-     "id": "5441c29d-3602-4898-b1a1-b77fa23b8e50",
-     "name": "David Bowie",
-     "type": "person"
+     "id": "4a4ee089-93b1-4470-af9a-6ff575d32704",
+     "name": "The Prodigy",
+     "type": "group"
     }
    ]
   },
@@ -22081,13 +22086,8 @@
      "type": "person"
     },
     {
-     "id": "a3cb23fc-acd3-4ce0-8f36-1e5aa6a18432",
-     "name": "U2",
-     "type": "group"
-    },
-    {
-     "id": "860b2707-6153-4e3a-aa57-74d2b42c55b5",
-     "name": "Justice",
+     "id": "e21857d5-3256-4547-afb3-4b6ded592596",
+     "name": "Gorillaz",
      "type": "group"
     }
    ]
@@ -23131,24 +23131,24 @@
   },
   {
    "start": {
-    "id": "401c3991-b76b-499d-8082-9f2df958ef78",
-    "name": "Phil Collins",
-    "type": "person"
+    "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
+    "name": "Led Zeppelin",
+    "type": "group"
    },
    "end": {
-    "id": "f37b3f31-b1f8-4b88-8cb5-b34f709b17d7",
-    "name": "Iggy Pop",
-    "type": "person"
+    "id": "f58384a4-2ad2-4f24-89c5-c7b74ae1cce7",
+    "name": "King Gizzard & the Lizard Wizard",
+    "type": "group"
    },
    "path": [
     {
-     "id": "9fdaa16b-a6c4-4831-b87c-bc9ca8ce7eaa",
-     "name": "The Who",
+     "id": "5182c1d9-c7d2-4dad-afa0-ccfeada921a8",
+     "name": "Black Sabbath",
      "type": "group"
     },
     {
-     "id": "084308bd-1654-436f-ba03-df6697104e19",
-     "name": "Green Day",
+     "id": "153c9281-268f-4cf3-8938-f5a4593e5df4",
+     "name": "Soundgarden",
      "type": "group"
     }
    ]
@@ -23328,24 +23328,24 @@
   },
   {
    "start": {
-    "id": "0febdcf7-4e1f-4661-9493-b40427de2c13",
-    "name": "Wu‐Tang Clan",
+    "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+    "name": "Nirvana",
     "type": "group"
    },
    "end": {
-    "id": "f58384a4-2ad2-4f24-89c5-c7b74ae1cce7",
-    "name": "King Gizzard & the Lizard Wizard",
+    "id": "69ee3720-a7cb-4402-b48d-a02c366f2bcf",
+    "name": "The Cure",
     "type": "group"
    },
    "path": [
     {
-     "id": "b95ce3ff-3d05-4e87-9e01-c97b66af13d4",
-     "name": "Eminem",
+     "id": "8dd98bdc-80ec-4e93-8509-2f46bafc09a7",
+     "name": "Calvin Harris",
      "type": "person"
     },
     {
-     "id": "8f9d6bb2-dba4-4cca-9967-cc02b9f4820c",
-     "name": "Limp Bizkit",
+     "id": "d5be5333-4171-427e-8e12-732087c6b78e",
+     "name": "Black Eyed Peas",
      "type": "group"
     }
    ]
@@ -25345,25 +25345,25 @@
   },
   {
    "start": {
-    "id": "69ee3720-a7cb-4402-b48d-a02c366f2bcf",
-    "name": "The Cure",
+    "id": "83d91898-7763-47d7-b03b-b92132375c47",
+    "name": "Pink Floyd",
     "type": "group"
    },
    "end": {
-    "id": "f58384a4-2ad2-4f24-89c5-c7b74ae1cce7",
-    "name": "King Gizzard & the Lizard Wizard",
+    "id": "ba853904-ae25-4ebb-89d6-c44cfbd71bd2",
+    "name": "Blur",
     "type": "group"
    },
    "path": [
     {
-     "id": "ac865b2e-bba8-4f5a-8756-dd40d5e39f46",
-     "name": "Korn",
-     "type": "group"
+     "id": "5441c29d-3602-4898-b1a1-b77fa23b8e50",
+     "name": "David Bowie",
+     "type": "person"
     },
     {
-     "id": "8f9d6bb2-dba4-4cca-9967-cc02b9f4820c",
-     "name": "Limp Bizkit",
-     "type": "group"
+     "id": "8970d868-0723-483b-a75b-51088913d3d4",
+     "name": "Moby",
+     "type": "person"
     }
    ]
   },
@@ -25974,25 +25974,25 @@
   },
   {
    "start": {
-    "id": "67f66c07-6e61-4026-ade5-7e782fad3a5d",
-    "name": "Foo Fighters",
+    "id": "153c9281-268f-4cf3-8938-f5a4593e5df4",
+    "name": "Soundgarden",
     "type": "group"
    },
    "end": {
-    "id": "f58384a4-2ad2-4f24-89c5-c7b74ae1cce7",
-    "name": "King Gizzard & the Lizard Wizard",
+    "id": "0febdcf7-4e1f-4661-9493-b40427de2c13",
+    "name": "Wu‐Tang Clan",
     "type": "group"
    },
    "path": [
     {
-     "id": "d8354b38-e942-4c89-ba93-29323432abc3",
-     "name": "Thirty Seconds to Mars",
+     "id": "5182c1d9-c7d2-4dad-afa0-ccfeada921a8",
+     "name": "Black Sabbath",
      "type": "group"
     },
     {
-     "id": "8f9d6bb2-dba4-4cca-9967-cc02b9f4820c",
-     "name": "Limp Bizkit",
-     "type": "group"
+     "id": "8aa5b65a-5b3c-4029-92bf-47a544356934",
+     "name": "Ozzy Osbourne",
+     "type": "person"
     }
    ]
   },
@@ -26350,14 +26350,14 @@
    },
    "path": [
     {
-     "id": "23a03e33-a603-404e-bcbf-2c00159d7067",
-     "name": "The Offspring",
-     "type": "group"
+     "id": "5e7a7026-dfc5-4aba-8496-95140716f3db",
+     "name": "Slash",
+     "type": "person"
     },
     {
-     "id": "2280ca0e-6968-4349-8c36-cb0cbd6ee95f",
-     "name": "Jello Biafra",
-     "type": "person"
+     "id": "57961a97-3796-4bf7-9f02-a985a8979ae9",
+     "name": "Motörhead",
+     "type": "group"
     }
    ]
   },
@@ -26398,13 +26398,13 @@
    },
    "path": [
     {
-     "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
-     "name": "Nirvana",
+     "id": "55704c38-224f-4b75-b29f-d43653f8bc9a",
+     "name": "Primal Scream",
      "type": "group"
     },
     {
-     "id": "667e856e-f3a7-42e9-8244-95422ef31321",
-     "name": "The Breeders",
+     "id": "d5f54887-117b-42a1-9aee-8780b84ebaba",
+     "name": "Noel Gallagher’s High Flying Birds",
      "type": "group"
     }
    ]
@@ -26531,24 +26531,24 @@
   },
   {
    "start": {
-    "id": "401c3991-b76b-499d-8082-9f2df958ef78",
-    "name": "Phil Collins",
+    "id": "20244d07-534f-4eff-b4d4-930878889970",
+    "name": "Taylor Swift",
     "type": "person"
    },
    "end": {
-    "id": "fa4f4b89-3ddc-4e97-88fa-0e30121f986a",
-    "name": "Dan Auerbach",
+    "id": "7d7a5fdd-0d04-4c36-8bee-906feeae239c",
+    "name": "Damon Albarn",
     "type": "person"
    },
    "path": [
     {
-     "id": "ba550d0e-adac-4864-b88b-407cab5e76af",
-     "name": "Paul McCartney",
+     "id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+     "name": "Beyoncé",
      "type": "person"
     },
     {
-     "id": "75167b8b-44e4-407b-9d35-effe87b223cf",
-     "name": "Neil Young",
+     "id": "ba550d0e-adac-4864-b88b-407cab5e76af",
+     "name": "Paul McCartney",
      "type": "person"
     }
    ]

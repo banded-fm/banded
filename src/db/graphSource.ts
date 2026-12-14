@@ -16,6 +16,7 @@
 
 import { findNodeByName, findNodeById, getNeighbors, searchNodes, isDbLoaded, type NodeRecord } from "./graphDb";
 import { getGraphNeighbors } from "../api/supabase";
+import { isDiscogsId } from "./artistIds";
 
 export interface Neighbor {
   node: NodeRecord;
@@ -71,9 +72,11 @@ function fetchMusicBrainz(params: { name: string } | { mbid: string }): Promise<
   return promise;
 }
 
-/** The server's answer for an id, else MusicBrainz's; a failure at either counts as no answer. */
+/** The server's answer for an id, else MusicBrainz's (not for a discogs: id); a failure at either counts as no answer. */
 async function remoteOrMusicBrainz(mbid: string): Promise<RemoteEntry | null> {
-  return (await fetchRemote({ mbid }).catch(() => null)) ?? (await fetchMusicBrainz({ mbid }).catch(() => null));
+  const remote = await fetchRemote({ mbid }).catch(() => null);
+  if (remote || isDiscogsId(mbid)) return remote;
+  return fetchMusicBrainz({ mbid }).catch(() => null);
 }
 
 /**

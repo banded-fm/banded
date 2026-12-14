@@ -135,6 +135,8 @@ def download_dump_tables(dump_url: str):
         "mbdump/medium",
         "mbdump/release",
         "mbdump/release_group",
+        "mbdump/url",            # with l_artist_url: which MusicBrainz artist is which Discogs artist
+        "mbdump/l_artist_url",   # (discogs_members.py)
     ]
 
     # Check if all tables are already extracted
@@ -899,16 +901,19 @@ def build_graph(
     output_path: Path,
     meta: dict[str, str] | None = None,
     genres: list[str] | None = None,
+    discogs: tuple[dict, set, dict] | None = None,
 ):
     """
     Write the browser SQLite graph: reachable artists, band edges between them,
     and collaborations where both artists are reachable.
 
     Schema: graph_schema.py (edges between artist numbers, not MBIDs). produced_for goes credited artist ->
-    album artist; add_concertdb_edges.py adds opened_for.
+    album artist; add_concertdb_edges.py adds opened_for. discogs: (people, links, redirects) from
+    discogs_members.py: Discogs people and their member_discogs links, links between artists already in, redirects.
     """
     import sqlite3
     import graph_schema
+    import discogs_members
 
     print(f"Building graph: {len(reachable_gids)} artists...")
     if output_path.exists():
@@ -938,6 +943,15 @@ def build_graph(
     graph_schema.add_edges(conn, ((a, b, rel, None) for a, b, rel in band_edges(relationships, artists, reachable_gids)))
     graph_schema.add_edges(conn, ((a, b, rel, n) for (a, b, rel), n in collaborations.items()
                                   if a in reachable_gids and b in reachable_gids))
+    if discogs:
+        people, links, redirects = discogs
+        graph_schema.add_nodes(conn, ((f"{discogs_members.PREFIX}{d}", name, "person", None, None, None)
+                                      for d, (name, _) in people.items()))
+        graph_schema.add_edges(conn, ((f"{discogs_members.PREFIX}{d}", g, discogs_members.REL_TYPE, None)
+                                      for d, (_, groups) in people.items() for g in groups))
+        graph_schema.add_edges(conn, ((m, g, discogs_members.REL_TYPE, None) for m, g in links))
+        graph_schema.add_redirects(conn, redirects.items())
+        node_count = cur.execute("SELECT COUNT(*) FROM nodes").fetchone()[0]
     edge_count = cur.execute("SELECT COUNT(*) FROM edges").fetchone()[0]
     cur.executemany("INSERT INTO graph_meta (key, value) VALUES (?, ?)", (meta or {}).items())
 
@@ -978,11 +992,13 @@ def load_graph_inputs():
 def main():
     import argparse
     from datetime import datetime, timezone
+    import discogs_members
 
     ap = argparse.ArgumentParser(description="Build public/graph.db.gz from the MusicBrainz dump")
     ap.add_argument("--concertdb-hops", type=int, default=CONCERTDB_HOPS,
                     help="hops around banded-data's artists (lowered automatically to fit --max-gzip-mb)")
     ap.add_argument("--max-gzip-mb", type=float, default=MAX_GZIP_MB)
+    ap.add_argument("--no-discogs", action="store_true", help="leave out the Discogs people (discogs_members.py)")
     args = ap.parse_args()
 
     print("=" * 60)
@@ -997,6 +1013,9 @@ def main():
 
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     gz_path = OUTPUT_FILE.with_suffix(".db.gz")
+    discogs = None if args.no_discogs else discogs_members.Discogs.load(artists)
+    # The last build's Discogs people and redirects, read before it's overwritten: redirects carry on from it
+    previous_people, previous_redirects = discogs_members.previous_graph(gz_path)
     for hops in range(args.concertdb_hops, -1, -1):
         print(f"\nbanded-data artists at {hops} hops (curated seeds at {CURATED_HOPS}):")
         reachable = bfs_reachable(seed_budgets(curated, concert, hops), relationships, artists)
@@ -1006,8 +1025,20 @@ def main():
                 "musicbrainz_dump": dump_url.rsplit("/", 1)[-1], "curated_seeds": str(len(curated)),
                 "curated_hops": str(CURATED_HOPS), "concertdb_seeds": str(len(concert)),
                 "concertdb_hops": str(hops), "record_artists": str(len(owners))}
+        found = None
+        if discogs:
+            graph = reachable | owners
+            types = {d["gid"]: node_type(d["type"]) for d in artists.values() if d["gid"] in graph}
+            edges = [*band_edges(relationships, artists, graph),
+                     *((a, b, rel) for (a, b, rel) in collaborations if a in graph and b in graph)]
+            people, links, stats = discogs.match(types, edges)
+            discogs_members.report(people, links, stats)
+            redirects = discogs.redirects(previous_people, previous_redirects, people, graph)
+            meta |= {"discogs_dump": discogs.dump, "discogs_people": str(len(people)),
+                     "discogs_links": str(len(links) + sum(len(g) for _, g in people.values()))}
+            found = (people, links, redirects)
         node_count, edge_count = build_graph(artists, relationships, collaborations, reachable | owners, OUTPUT_FILE,
-                                             meta, genres=genre_names())
+                                             meta, genres=genre_names(), discogs=found)
         with open(OUTPUT_FILE, "rb") as f_in, gzip.open(gz_path, "wb", compresslevel=9) as f_out:
             shutil.copyfileobj(f_in, f_out)
         gz_mb = gz_path.stat().st_size / 1e6

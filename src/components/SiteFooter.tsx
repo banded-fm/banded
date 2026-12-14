@@ -3,7 +3,7 @@
 export function SiteFooter({ inline = false }: { inline?: boolean }) {
   return (
     <footer className="site-footer" style={inline ? { ...styles.footer, ...styles.inline } : styles.footer}>
-      <span>Data from MusicBrainz, setlist.fm and Pollstar.</span>
+      <span>Data from MusicBrainz, Discogs, setlist.fm and Pollstar.</span>
       <span>Connections and shows may be missing due to incomplete data.</span>
     </footer>
   );

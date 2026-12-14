@@ -203,3 +203,13 @@ python3 scripts/seed_supabase.py
 ```
 
 Requires dump tables to already be extracted (run `process_mb_dump.py` first to download).
+
+## discogs_members.py
+
+Used by `process_mb_dump.py` and `seed_supabase.py` (both take `--no-discogs`): group members from Discogs' monthly
+artists dump (CC0, downloaded into `scripts/data/discogs/`, ~500 MB) for groups already in the graph. People
+MusicBrainz doesn't have become `discogs:<Discogs id>` persons; memberships MusicBrainz lacks between artists it has
+become `member_discogs` links. Which MusicBrainz artist is which Discogs artist comes from the dump's `url` and
+`l_artist_url` tables. Parsing the Discogs dump (a few minutes) and filtering the url table happen once per dump and
+are cached next to the dump. A person MusicBrainz has since added keeps working under their old id through the
+graph's `redirects` table (Supabase: `artist_redirects`, migration 013). Tests: `test_discogs_members.py`.
