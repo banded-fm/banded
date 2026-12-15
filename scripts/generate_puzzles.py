@@ -284,7 +284,7 @@ def main(argv=None) -> int:
     if args.fetch:
         log(f"fame: asking Wikidata about {fetch_fame(node, args.fame, log=log):,} artists")
     fame = json.loads(args.fame.read_text())
-    missing = sum(1 for m in node if m not in fame)
+    missing = sum(1 for m in node if m not in fame and not m.startswith("discogs:"))   # Wikidata has no Discogs-only people
     if missing:
         log(f"warning: {missing:,} artists have no fame yet (counted as unknown); --fetch asks Wikidata")
     g = Puzzles(node, adj, fame)

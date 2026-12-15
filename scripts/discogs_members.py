@@ -1,6 +1,10 @@
 """
 Discogs people for the graph. The rule: Discogs adds people, never groups.
 
+Which Discogs group a MusicBrainz group is: the one its MusicBrainz entry links to; else, for a group not linked to
+Discogs, the Discogs group of the same name that shares a link with it (the same Instagram, Bandcamp, website...),
+when exactly one does (links used by more than SHARED_LINK_MAX groups on either side, a label's page say, don't count).
+
 For each group already in the graph (every group comes from MusicBrainz), its members on Discogs:
   - a member MusicBrainz has (their MusicBrainz entry links to their Discogs page) and the graph has: a
     member_discogs link to the group, unless MusicBrainz already ties the two (member, former member, support);
@@ -16,9 +20,9 @@ member (src/db/graphDb.ts REL_ALIASES).
 Once MusicBrainz has a person (linked to their Discogs page), the next build uses their MBID, and redirects() maps
 their old discogs: id to it, so links, puzzles and saved games still find them.
 
-Data: Discogs' monthly artists dump (CC0: data.discogs.com), parsed once into DISCOGS_DIR/<dump>_members.json.gz;
-MusicBrainz's url and l_artist_url tables (which MusicBrainz artist is which Discogs artist), filtered once into
-DISCOGS_DIR/mb_discogs_<size of url>.tsv.
+Data: Discogs' monthly artists dump (CC0: data.discogs.com), parsed once into DISCOGS_DIR/<dump>_members2.json.gz;
+MusicBrainz's url and l_artist_url tables (which MusicBrainz artist is which Discogs artist, and MusicBrainz groups'
+other links), filtered once into DISCOGS_DIR/mb_discogs_<size of url>.tsv and mb_group_urls_<size of url>.tsv.
 """
 import datetime
 import gzip
@@ -41,6 +45,9 @@ DUMP_URL = "https://data.discogs.com/?download=data%2F{year}%2Fdiscogs_{date}_ar
 REL_TYPE = "member_discogs"
 PREFIX = "discogs:"
 MAX_MEMBERS = 40
+SHARED_LINK_MAX = 3          # a link more groups than this have (a label's, a collective's) says nothing about which
+SOCIAL_HOSTS = {"instagram.com", "twitter.com", "x.com", "facebook.com", "tiktok.com", "soundcloud.com",
+                "youtube.com", "threads.net", "myspace.com", "linktr.ee", "vk.com"}
 BAND_RELS = frozenset({"member_of", "former_member_of", "support_musician", REL_TYPE})
 DISCOGS_ARTIST_URL = re.compile(r"discogs\.com/(?:[a-z]{2}/)?artist/(\d+)")
 USER_AGENT = "Banded/0.1 ( https://banded.fm )"
@@ -55,6 +62,23 @@ def norm(s: str | None) -> str:
 def clean(s: str | None) -> str:
     """A Discogs name without its "(2)" disambiguation suffix."""
     return re.sub(r"\s+\(\d+\)$", "", s or "")
+
+
+def link_key(url: str) -> str | None:
+    """A link, for comparing: no scheme, www., query or trailing slash; on social sites just the profile
+    (instagram.com/officialprimitivering). None for Discogs' own pages."""
+    u = url.strip().lower()
+    u = re.sub(r"^[a-z][a-z0-9+.-]*://", "", u)
+    u = re.sub(r"^(www\d?|m|mobile)\.", "", u)
+    u = u.split("#")[0].split("?")[0].rstrip("/")
+    host, _, path = u.partition("/")
+    if not host or host.endswith("discogs.com"):
+        return None
+    if host in SOCIAL_HOSTS and path:
+        parts = path.split("/")
+        keep = 2 if parts[0] in ("pages", "people", "channel", "c", "user", "pg") and len(parts) > 1 else 1
+        path = "/".join(parts[:keep])
+    return f"{host}/{path}" if path else host
 
 
 # --- Discogs' dump ---------------------------------------------------------------------------------------------
@@ -88,18 +112,21 @@ def latest_dump(today: datetime.date | None = None, months: int = 4) -> Path:
     raise RuntimeError(f"No Discogs artists dump in the last {months} months (see {DUMP_URL})")
 
 
-def read_members(dump: Path) -> tuple[dict[int, str], dict[int, set[int]]]:
-    """(member names, group -> its members) from the dump: both sides of Discogs' memberships (a group's
-    <members>, a person's <groups>). Names are kept only for members. Cached next to the dump."""
-    cache = dump.with_name(dump.name.replace("_artists.xml.gz", "_members.json.gz"))
+def read_members(dump: Path) -> tuple[dict[int, str], dict[int, set[int]], dict[int, tuple[str, list[str]]]]:
+    """(member names, group -> its members, group -> (its name, its links)) from the dump: both sides of Discogs'
+    memberships (a group's <members>, a person's <groups>). Names are kept for members and for groups that list
+    their members. Cached next to the dump."""
+    cache = dump.with_name(dump.name.replace("_artists.xml.gz", "_members2.json.gz"))
     if cache.exists():
         with gzip.open(cache, "rt", encoding="utf-8") as f:
             data = json.load(f)
         return ({int(k): v for k, v in data["names"].items()},
-                {int(k): set(v) for k, v in data["members"].items()})
+                {int(k): set(v) for k, v in data["members"].items()},
+                {int(k): (v[0], v[1]) for k, v in data["groups"].items()})
     print(f"  Reading {dump.name} (a few minutes, once)...", flush=True)
     names: dict[int, str] = {}
     members: dict[int, set[int]] = defaultdict(set)
+    groups_info: dict[int, tuple[str, list[str]]] = {}
     with gzip.open(dump) as f:
         for _, el in ET.iterparse(f, events=("end",)):
             if el.tag != "artist":
@@ -110,16 +137,19 @@ def read_members(dump: Path) -> tuple[dict[int, str], dict[int, set[int]]]:
                 names[a] = el.findtext("name") or ""
                 for g in groups:
                     members[g].add(a)
-            for m in el.findall("members/name"):
-                if m.get("id"):
-                    members[a].add(int(m.get("id")))
-                    names.setdefault(int(m.get("id")), m.text or "")   # a member with no entry of their own
+            listed = [m for m in el.findall("members/name") if m.get("id")]
+            for m in listed:
+                members[a].add(int(m.get("id")))
+                names.setdefault(int(m.get("id")), m.text or "")   # a member with no entry of their own
+            if listed:
+                groups_info[a] = (el.findtext("name") or "", [u.text for u in el.findall("urls/url") if u.text])
             el.clear()
     tmp = cache.with_name(cache.name + ".part")
     with gzip.open(tmp, "wt", encoding="utf-8") as f:
-        json.dump({"names": names, "members": {g: sorted(ms) for g, ms in members.items()}}, f)
+        json.dump({"names": names, "members": {g: sorted(ms) for g, ms in members.items()},
+                   "groups": groups_info}, f)
     tmp.rename(cache)
-    return names, dict(members)
+    return names, dict(members), groups_info
 
 
 # --- MusicBrainz's links to Discogs ------------------------------------------------------------------------------
@@ -152,13 +182,42 @@ def mb_links(data_dir: Path = DATA_DIR) -> list[tuple[int, int]]:
         return [(int(a), int(d)) for a, d in (line.split("\t") for line in f)]
 
 
+def mb_group_urls(artists: dict[int, dict], data_dir: Path = DATA_DIR) -> list[tuple[int, str]]:
+    """(MusicBrainz artist row id, url) for every link of every MusicBrainz group (types 2-4: group, orchestra,
+    choir). Filtered out of the url table once per dump."""
+    url_file = data_dir / "mbdump" / "url"
+    cache = DISCOGS_DIR / f"mb_group_urls_{url_file.stat().st_size}.tsv"
+    if not cache.exists():
+        print("  Finding MusicBrainz groups' links (once per dump)...", flush=True)
+        groups = {i for i, d in artists.items() if d.get("type") in ("2", "3", "4")}
+        wanted: dict[int, list[int]] = defaultdict(list)       # url id -> group rows
+        with open(data_dir / "mbdump" / "l_artist_url", encoding="utf-8") as f:
+            for line in f:
+                p = line.split("\t", 4)
+                if int(p[2]) in groups:
+                    wanted[int(p[3])].append(int(p[2]))
+        DISCOGS_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = cache.with_name(cache.name + ".part")
+        with open(url_file, encoding="utf-8") as f, open(tmp, "w", encoding="utf-8") as out:
+            for line in f:
+                p = line.split("\t", 3)
+                rows = wanted.get(int(p[0]))
+                if rows:
+                    for r in rows:
+                        out.write(f"{r}\t{p[2]}\n")
+        tmp.rename(cache)
+    with open(cache, encoding="utf-8") as f:
+        return [(int(a), u) for a, u in (line.rstrip("\n").split("\t", 1) for line in f)]
+
+
 # --- Matching ----------------------------------------------------------------------------------------------------
 
 class Discogs:
     """Everything a build matches against: loaded once, matched per graph (match())."""
 
     def __init__(self, names: dict[int, str], members: dict[int, set[int]], links: Iterable[tuple[int, int]],
-                 artists: dict[int, dict], dump: str = ""):
+                 artists: dict[int, dict], dump: str = "", groups: dict[int, tuple[str, list[str]]] | None = None,
+                 mb_urls: Iterable[tuple[int, str]] = ()):
         self.names, self.members, self.dump = names, members, dump
         self.d2m: dict[int, set[str]] = defaultdict(set)       # Discogs id -> MBIDs linked to it
         linked: set[int] = set()
@@ -171,12 +230,45 @@ class Discogs:
         for i, d in artists.items():
             if i not in linked:
                 self.unlinked[norm(d["name"])].append(d["gid"])
+        self.url_groups = self._match_groups_by_link(groups or {}, mb_urls, artists, linked)
+
+    def _match_groups_by_link(self, groups, mb_urls, artists, linked) -> dict[int, str]:
+        """Discogs group id -> MBID, for MusicBrainz groups not linked to Discogs: the one Discogs group (not linked
+        from MusicBrainz either) with the same name that shares a link with it."""
+        dg_keys: dict[int, set[str]] = {}
+        by_name: dict[str, list[int]] = defaultdict(list)
+        for d, (name, urls) in groups.items():
+            if d in self.d2m:
+                continue
+            keys = {k for k in map(link_key, urls) if k}
+            if keys:
+                dg_keys[d] = keys
+                by_name[norm(clean(name))].append(d)
+        mb_keys: dict[int, set[str]] = defaultdict(set)
+        for a, url in mb_urls:
+            if a in artists and a not in linked:
+                k = link_key(url)
+                if k:
+                    mb_keys[a].add(k)
+        # a link many groups have on either side (a label's, a collective's) doesn't tell them apart
+        common = set()
+        for side in (dg_keys, mb_keys):
+            n = Counter(k for ks in side.values() for k in ks)
+            common |= {k for k, c in n.items() if c > SHARED_LINK_MAX}
+        found: dict[int, set[str]] = defaultdict(set)
+        for a, keys in mb_keys.items():
+            keys = keys - common
+            cands = [d for d in by_name.get(norm(artists[a]["name"]), ()) if keys & dg_keys[d]]
+            if len(cands) == 1:
+                found[cands[0]].add(artists[a]["gid"])
+        return {d: next(iter(gs)) for d, gs in found.items() if len(gs) == 1}   # two MusicBrainz groups: neither
 
     @classmethod
     def load(cls, artists: dict[int, dict], data_dir: Path = DATA_DIR) -> "Discogs":
         dump = latest_dump()
-        names, members = read_members(dump)
-        return cls(names, members, mb_links(data_dir), artists, dump.name.split("_")[1])
+        names, members, groups = read_members(dump)
+        return cls(names, members, mb_links(data_dir), artists, dump.name.split("_")[1], groups,
+                   mb_group_urls(artists, data_dir))
 
     def _in_graph(self, d: int, graph: set[str]) -> str | None | bool:
         """The graph's MBID for a Discogs id: None when MusicBrainz has no artist linked to it, False when it does
@@ -204,6 +296,9 @@ class Discogs:
         links: set[tuple[str, str]] = set()
         for g, ms in self.members.items():
             gm = self._in_graph(g, graph)
+            if gm is None and self.url_groups.get(g) in graph:
+                gm = self.url_groups[g]                  # matched by name and a shared link
+                stats["groups matched by name and a shared link"] += 1
             if not gm or types[gm] != "group":
                 continue
             if len(ms) > MAX_MEMBERS:
