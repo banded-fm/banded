@@ -96,7 +96,16 @@ Explore mode:
           colours; remembered in localStorage). Hidden types also hide the artists
           only they connect. Edges keep their stored direction (member → group, ...)
         → In-memory SceneGraph renders as force-directed graph
-        → Graph persists in localStorage across sessions
+        → Graph persists in localStorage across sessions, with each artist's position (graph/positions.ts),
+          so it reopens laid out as it was left, including artists moved by hand. A graph with no positions yet
+          (new, Reset, View in Graph) starts untangled (graph/seedLayout.ts): expanded artists packed apart, each
+          with its connections in a ring around it, shared connections between them, no names overlapping. An
+          artist added with no link to what's on show is seeded the same way beside the graph; every other
+          newcomer starts at the nearest spot clear of the artists already there.
+          Parts of the graph with no link between them settle GROUP_GAP apart (a "groups" force pulls each towards
+          the nearest other part, and charge stops at CHARGE_RANGE), so they don't drift to the edges. The view
+          glides (FOCUS_MS) to the artist last searched (focusRequest: added, or already on show) or clicked,
+          beside the artist panel / above the bottom sheet
 
 Game mode (Six Degrees of Music):
     Start screen → Play opens on the puzzle's start and end (large), its par, and Start game, Random puzzle and
@@ -278,6 +287,11 @@ src/
 │   └── PUZZLES.md        — How the puzzles were chosen: difficulty baseline, fame measure, tests, rules, schedule.
 ├── graph/
 │   ├── types.ts          — Node types, edge types, color maps.
+│   ├── seedLayout.ts     — Where a new part of the graph starts (GraphView): expanded artists packed so their rings
+│   │                       don't meet, rings sized so no names overlap, the group beside what's already on show
+│   │                       (circleSpot), the rest moved to the nearest clear spot (clearSpot).
+│   ├── positions.ts      — Where each artist sat on the Graph page (localStorage `banded_graph_positions`, id -> [x, y]),
+│   │                       so a saved graph comes back laid out as it was left (GraphView).
 │   ├── pinch.ts          — Two-finger pan and zoom on touch screens: the camera from the fingers' midpoint and spread (GraphView).
 │   ├── marks.ts          — How each relationship is drawn (colour, width, dash) and the node inks; shared by GraphView and GraphLegend.
 │   └── SceneGraph.ts     — In-memory graph with dedup/merge, persistence, expanded tracking.
@@ -336,6 +350,9 @@ src/
 │   │                       them): from the second finger until all are up, GraphView takes the touches (graph/pinch.ts) and drops the taps.
 │   │                       The canvas is sized to its container (ResizeObserver; the library's default is the window, which put the
 │   │                       view's centre and the first fit below the middle of what's on show).
+│   │                       Positions are saved (graph/positions.ts) when the layout settles, after a drag and when the page is
+│   │                       left; the graph the page opens with starts from them, held there like artists already placed, so it
+│   │                       comes back as it was left instead of re-laid from a pile (which tangled busy graphs).
 │   ├── GraphLegend.tsx   — Explore legend (a +/− toggle top right, level with the search; bottom left on phones; starts closed): per relationship type a checkbox, line mark, arrow direction;
 │   │                       node marks (group, person, not expanded). Types and defaults in src/graph/relationships.ts.
 │   ├── InfoPanel.tsx     — Side panel (desktop) / bottom sheet (mobile) for node details: group/person,

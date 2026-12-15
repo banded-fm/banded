@@ -1,16 +1,23 @@
 import { useRef, useEffect, useMemo, useState } from "react";
+import { loadPositions, savePositions } from "../graph/positions";
 import { pinchCentre, pinchZoom, touchCentre, type PinchAnchor } from "../graph/pinch";
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from "react-force-graph-2d";
 import type { ForceGraphData } from "../graph/types";
 import { LABEL_FONT, LINE_HEIGHT, boxCollide, layoutBubble, type BubbleLabel } from "../graph/bubbles";
 import { DEEP, NODE_INK, PAPER, edgeMark } from "../graph/marks";
 import { SwissLine } from "./SwissLine";
+import { circleSpot, clearSpot, orderHubs, packCircles, ringAround, type Box, type Point } from "../graph/seedLayout";
 
 interface Props {
   data: ForceGraphData;
   onNodeClick: (node: { id?: string | number }) => void;
   /** A click or tap on empty space or a link (not a drag to pan). */
   onBackgroundClick?: () => void;
+  /**
+   * The artist the view should move to: the one a search found, whether it was just added or already on show. A new
+   * object for each search (even for the same artist again), so each one moves the view.
+   */
+  focusRequest?: { id: string | number };
 }
 
 type GraphNode = NodeObject & { name?: string; type?: string; color?: string; expanded?: boolean };
@@ -46,6 +53,18 @@ const MIN_READABLE_PX = 3.5;
 /** Room between bubbles, and extra length on each link beyond the two bubbles. */
 const COLLIDE_GAP = 3;
 const LINK_GAP = 16;
+/**
+ * Parts of the graph with no link between them sit this far apart (graph units, between the circles round each), so
+ * it's plain they aren't connected without them drifting off to the edges: each is pulled towards the nearest other
+ * part while further than this, and pushed off any part closer than this. Strength per tick, scaled by the layout's
+ * heat like d3's own forces.
+ */
+const GROUP_GAP = 50;
+const GROUP_PULL = 0.1;
+/** Artists further apart than this (graph units) don't repel each other, so separate parts don't push each other away. */
+const CHARGE_RANGE = 250;
+/** How long the view takes to move to the artist last added or clicked (ms). */
+const FOCUS_MS = 600;
 /** opened_for's chevrons (>>>>), in graph units: spacing, depth, half height. */
 const CHEVRON_STEP = 2.6, CHEVRON_LEN = 1.3, CHEVRON_HALF = 1.3;
 /** Link arrowheads, in graph units. */
@@ -72,6 +91,59 @@ function markFor(b: BubbleLabel, expanded: boolean | undefined, group: boolean):
   return { ...b, width: Math.max(textW + 2, 2 * r + 2), height, r, dy: -height / 2 + r };
 }
 
+/**
+ * Starting spots for a graph with nothing placed: the expanded artists (else the best connected one) packed close
+ * together, those sharing connections side by side, each far enough from the others for both rings; each one's own
+ * connections (linked to no other expanded artist) in a ring around it. Sets x and y on those and returns them;
+ * the rest are placed from them as usual, then moved clear (clearSpot).
+ */
+function seedFresh(nodes: GraphNode[], neighbours: Map<string | number, (string | number)[]>, boxOf: (n: GraphNode) => Box): Set<GraphNode> {
+  const byId = new Map(nodes.filter((n) => n.id !== undefined).map((n) => [n.id!, n]));
+  const links = (n: GraphNode) => new Set(neighbours.get(n.id!) ?? []);
+  let hubs = nodes.filter((n) => n.expanded && n.id !== undefined);
+  if (hubs.length === 0) {
+    const best = nodes.filter((n) => n.id !== undefined).sort((a, b) => links(b).size - links(a).size)[0];
+    if (!best) return new Set();
+    hubs = [best];
+  }
+  const hubSet = new Set(hubs);
+  const own = new Map<GraphNode, GraphNode[]>(hubs.map((h) => [h, []]));
+  for (const n of nodes) {
+    if (hubSet.has(n) || n.id === undefined) continue;
+    const mine = [...links(n)].map((id) => byId.get(id)).filter((m): m is GraphNode => m !== undefined && hubSet.has(m));
+    if (mine.length === 1) own.get(mine[0]!)!.push(n);
+  }
+  const shared = (a: GraphNode, b: GraphNode) => {
+    const la = links(a), lb = links(b);
+    return (la.has(b.id!) ? 5 : 0) + [...la].filter((id) => lb.has(id)).length;
+  };
+  const order = orderHubs(hubs, shared);
+  const rings = order.map((h) => ringAround([0, 0], boxOf(h), own.get(h)!.map(boxOf), LINK_GAP + 10, COLLIDE_GAP + 2));
+  // Room between neighbouring rings for the artists they share, side by side
+  const widest = Math.max(0, ...nodes.filter((n) => !hubSet.has(n)).map((n) => boxOf(n).width));
+  // Each next to the one before it that it shares most with (orderHubs puts those close in the order), else in
+  // the middle of the rest
+  const near = (i: number, placed: Point[]): Point => {
+    let best = -1, most = 0;
+    for (let j = 0; j < i; j++) { const k = shared(order[i]!, order[j]!); if (k > most) { most = k; best = j; } }
+    if (best >= 0) return placed[best]!;
+    return [placed.reduce((t, p) => t + p[0], 0) / placed.length, placed.reduce((t, p) => t + p[1], 0) / placed.length];
+  };
+  const centres = packCircles(rings.map((r) => r.reach), widest + 2 * (COLLIDE_GAP + 2), near);
+  const out = new Set<GraphNode>();
+  order.forEach((h, i) => {
+    const [cx, cy] = centres[i]!;
+    h.x = cx; h.y = cy;
+    out.add(h);
+    own.get(h)!.forEach((n, j) => {
+      const p = rings[i]!.points[j]!;
+      n.x = p[0] + cx; n.y = p[1] + cy;
+      out.add(n);
+    });
+  });
+  return out;
+}
+
 // One canvas to measure names with (the graph's own isn't there before the first draw)
 let measureCtx: CanvasRenderingContext2D | null = null;
 function measure(text: string): number {
@@ -82,7 +154,7 @@ function measure(text: string): number {
   return measureCtx ? measureCtx.measureText(text).width : text.length * LABEL_FONT * 0.55;
 }
 
-export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Props) {
+export function GraphView({ data: incoming, onNodeClick, onBackgroundClick, focusRequest }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<ForceGraphMethods | undefined>(undefined);
 
@@ -91,7 +163,12 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
   // already has (updating their name, colour and expanded state), and start each new node next to a neighbour
   // that's already placed, so new connections grow out of the artist rather than flying in from anywhere.
   const placed = useRef(new Map<string | number, GraphNode>());
-  const reachOf = (n: GraphNode) => { const b = layoutBubble(n.name ?? "", n.type, measure); return (b.width + b.height) / 4; };
+  // Where the artists were when the page was last left: used once, for the graph the page opens with (a graph built
+  // afterwards, from Reset or the Map, lays itself out afresh)
+  const savedAt = useRef<Map<string, [number, number]> | null>(null);
+  if (savedAt.current === null) savedAt.current = loadPositions();
+  const boxOf = (n: GraphNode) => markFor(layoutBubble(n.name ?? "", n.type, measure), n.expanded, n.type === "group");
+  const reachOf = (n: GraphNode) => { const b = boxOf(n); return (b.width + b.height) / 4; };
   // Nodes held in place while the graph changes around them: the layout restarts at full strength on every change,
   // and without this newcomers (or gaps left by removals) push everything around. Held, not pinned: a strong pull
   // back to where each was (the "hold" force), so a newcomer can still nudge its neighbours aside instead of
@@ -111,14 +188,22 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
     hold.at.clear();
     hold.shift = [0, 0]; hold.followed = [0, 0]; hold.count = 0;
   };
+  // The graph's separate parts (artists linked to each other, however distantly), for the "groups" force
+  const groups = useRef<GraphNode[][]>([]);
   const data = useMemo(() => {
     const before = placed.current;
     release();
     const hold = held.current;
     const next = new Map<string | number, GraphNode>();
+    const saved = savedAt.current!;
+    const restored = new Set<GraphNode>();
     const nodes = (incoming.nodes as GraphNode[]).map((n) => {
       const old = n.id !== undefined ? before.get(n.id) : undefined;
-      const node = old ? Object.assign(old, { name: n.name, type: n.type, color: n.color, expanded: n.expanded, val: n.val }) : { ...n };
+      const at = !old && n.id !== undefined ? saved.get(String(n.id)) : undefined;
+      const node = old
+        ? Object.assign(old, { name: n.name, type: n.type, color: n.color, expanded: n.expanded, val: n.val })
+        : at ? { ...n, x: at[0], y: at[1] } : { ...n };
+      if (at) restored.add(node);
       if (node.id !== undefined) next.set(node.id, node);
       return node;
     });
@@ -137,19 +222,37 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
     const placedNow = nodes.filter((n) => n.x !== undefined && n.y !== undefined);
     const cx = placedNow.reduce((t, n) => t + n.x!, 0) / Math.max(1, placedNow.length);
     const cy = placedNow.reduce((t, n) => t + n.y!, 0) / Math.max(1, placedNow.length);
+    const newcomers = new Set(nodes.filter((n) => n.x === undefined || n.y === undefined));
     const single = new Map<GraphNode, GraphNode[]>();   // anchor -> new nodes with only it placed, in order
     const between: [GraphNode, GraphNode[]][] = [];
-    for (let pass = 0; pass < 3; pass++) {
-      for (const n of nodes) {
-        if (n.x !== undefined || n.id === undefined) continue;
-        const placedAnchors = [...new Set((neighbours.get(n.id) ?? []).map((id) => next.get(id)))]
-          .filter((m): m is GraphNode => m !== undefined && m.x !== undefined && m.y !== undefined);
-        if (placedAnchors.length === 0) continue;
-        if (placedAnchors.length === 1) single.set(placedAnchors[0]!, [...(single.get(placedAnchors[0]!) ?? []), n]);
-        else between.push([n, placedAnchors]);
-        n.x = placedAnchors[0]!.x; n.y = placedAnchors[0]!.y;   // for now, so the next pass can anchor to it
+    const anchorPasses = () => {
+      for (let pass = 0; pass < 3; pass++) {
+        for (const n of nodes) {
+          if (n.x !== undefined || n.id === undefined) continue;
+          const placedAnchors = [...new Set((neighbours.get(n.id) ?? []).map((id) => next.get(id)))]
+            .filter((m): m is GraphNode => m !== undefined && m.x !== undefined && m.y !== undefined);
+          if (placedAnchors.length === 0) continue;
+          if (placedAnchors.length === 1) single.set(placedAnchors[0]!, [...(single.get(placedAnchors[0]!) ?? []), n]);
+          else between.push([n, placedAnchors]);
+          n.x = placedAnchors[0]!.x; n.y = placedAnchors[0]!.y;   // for now, so the next pass can anchor to it
+        }
       }
+    };
+    anchorPasses();
+    // Newcomers linked to nothing placed are a new part of the graph (a whole new graph: opened for the first time,
+    // after Reset or the Map's View in Graph; or an artist not connected to what's on show). They're seeded, so they
+    // start untangled: each expanded artist in its own spot, its connections in a ring around it; then, if there's
+    // a graph already, moved beside it rather than on top of it.
+    const loose = nodes.filter((n) => n.x === undefined && n.id !== undefined);
+    const seeded = loose.length > 0 ? seedFresh(loose, neighbours, boxOf) : new Set<GraphNode>();
+    if (seeded.size > 0 && placedNow.length > 0) {
+      const group = [...seeded];
+      const gx = group.reduce((t, n) => t + n.x!, 0) / group.length, gy = group.reduce((t, n) => t + n.y!, 0) / group.length;
+      const r = Math.max(...group.map((n) => { const b = boxOf(n); return Math.hypot(n.x! - gx, n.y! - gy) + Math.hypot(b.width, b.height) / 2; }));
+      const [tx, ty] = circleSpot([cx, cy], r, placedNow.map((m): [Point, Box] => [[m.x!, m.y!], boxOf(m)]), GROUP_GAP);
+      for (const n of group) { n.x = n.x! + tx - gx; n.y = n.y! + ty - gy; }
     }
+    if (seeded.size > 0) anchorPasses();   // their shared connections, between them
     for (const [anchor, news] of single) {
       const out = Math.hypot(anchor.x! - cx, anchor.y! - cy) > 1
         ? Math.atan2(anchor.y! - cy, anchor.x! - cx) : Math.random() * 2 * Math.PI;
@@ -168,13 +271,41 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
       n.x = mx + 12 * Math.cos(angle);
       n.y = my + 12 * Math.sin(angle);
     });
+    // Every other newcomer (shared connections, ones placed next to an artist already there) moves to the nearest
+    // spot where it clears what's already there
+    const settled: [Point, Box][] = nodes.filter((n) => !newcomers.has(n) || seeded.has(n)).map((m) => [[m.x!, m.y!], boxOf(m)]);
+    for (const n of nodes) {
+      if (!newcomers.has(n) || seeded.has(n)) continue;
+      const box = boxOf(n);
+      const [x, y] = clearSpot([n.x ?? cx, n.y ?? cy], box, settled, COLLIDE_GAP + 2);
+      n.x = x; n.y = y;
+      settled.push([[x, y], box]);
+    }
     placed.current = next;
+    // The separate parts: each artist's links followed as far as they go
+    const seen = new Set<GraphNode>();
+    groups.current = [];
+    for (const start of nodes) {
+      if (seen.has(start)) continue;
+      const part = [start];
+      seen.add(start);
+      for (let i = 0; i < part.length; i++) {
+        for (const id of neighbours.get(part[i]!.id ?? "") ?? []) {
+          const m = next.get(id);
+          if (m && !seen.has(m)) { seen.add(m); part.push(m); }
+        }
+      }
+      groups.current.push(part);
+    }
+    // The saved positions are for the graph the page opened with; once it's on show they're not used again
+    if (nodes.length > 0) savedAt.current = new Map();
     // Hold the artists that were already placed when artists were added or removed (a change in names or colours
     // alone doesn't move anything).
+    // A graph coming back with its saved positions is held the same way, so it reappears as it was left.
     const changed = nodes.some((n) => n.id !== undefined && !before.has(n.id)) || [...before.keys()].some((id) => !next.has(id));
     if (changed) {
       for (const n of nodes) {
-        if (n.id !== undefined && before.has(n.id) && n.x !== undefined && n.y !== undefined && n.fx === undefined) {
+        if (n.id !== undefined && (before.has(n.id) || restored.has(n)) && n.x !== undefined && n.y !== undefined && n.fx === undefined) {
           hold.at.set(n, [n.x, n.y]);
           hold.nodes.push(n);
         }
@@ -184,6 +315,19 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
     }
     return { nodes, links: incoming.links.map((l) => ({ ...l, source: endId(l.source), target: endId(l.target) })) } as ForceGraphData;
   }, [incoming]);
+
+  // Positions are saved when the layout settles, after an artist is dragged, and when the page is left (or the tab
+  // closed), so leaving mid-layout keeps what's on show
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  useEffect(() => {
+    const save = () => savePositions(dataRef.current.nodes as GraphNode[]);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, []);
 
   // Each node's lines and box, worked out once per graph
   const bubbles = useMemo(() => {
@@ -218,6 +362,43 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
       }
     };
     g.d3Force("hold", hold as unknown as Parameters<ForceGraphMethods["d3Force"]>[1]);
+    // Separate parts of the graph keep GROUP_GAP apart (see GROUP_GAP); each part moves as one
+    const keepGroupsNear = (alpha: number) => {
+      const parts = groups.current;
+      if (parts.length < 2) return;
+      const circles = parts.map((part) => {
+        const cx = part.reduce((t, n) => t + (n.x ?? 0), 0) / part.length;
+        const cy = part.reduce((t, n) => t + (n.y ?? 0), 0) / part.length;
+        const r = Math.max(...part.map((n) => Math.hypot((n.x ?? 0) - cx, (n.y ?? 0) - cy) + Math.hypot(bubble(n).width, bubble(n).height) / 2));
+        return { cx, cy, r };
+      });
+      const move = parts.map((): [number, number] => [0, 0]);
+      circles.forEach((a, i) => {
+        let nearest = -1, nearestGap = Infinity;
+        circles.forEach((b, j) => {
+          if (i === j) return;
+          const d = Math.hypot(b.cx - a.cx, b.cy - a.cy) || 1;
+          const gap = d - a.r - b.r;
+          if (gap < nearestGap) { nearestGap = gap; nearest = j; }
+          if (gap < GROUP_GAP) {   // too close: apart (half each; the other part does its half in its turn)
+            const k = ((GROUP_GAP - gap) / 2) * GROUP_PULL * alpha / d;
+            move[i]![0] -= (b.cx - a.cx) * k; move[i]![1] -= (b.cy - a.cy) * k;
+          }
+        });
+        if (nearest >= 0 && nearestGap > GROUP_GAP) {   // too far: towards the nearest
+          const b = circles[nearest]!;
+          const d = Math.hypot(b.cx - a.cx, b.cy - a.cy) || 1;
+          const k = (nearestGap - GROUP_GAP) * GROUP_PULL * alpha / d;
+          move[i]![0] += (b.cx - a.cx) * k; move[i]![1] += (b.cy - a.cy) * k;
+        }
+      });
+      parts.forEach((part, i) => {
+        for (const n of part) { n.vx = (n.vx ?? 0) + move[i]![0]!; n.vy = (n.vy ?? 0) + move[i]![1]!; }
+      });
+    };
+    g.d3Force("groups", keepGroupsNear as unknown as Parameters<ForceGraphMethods["d3Force"]>[1]);
+    const charge = g.d3Force("charge") as { distanceMax?: (d: number) => void } | undefined;
+    charge?.distanceMax?.(CHARGE_RANGE);
     const link = g.d3Force("link") as { distance?: (d: (l: { source: GraphNode; target: GraphNode }) => number) => void } | undefined;
     link?.distance?.((l) => reach(l.source) + reach(l.target) + LINK_GAP);
     g.d3ReheatSimulation();
@@ -234,13 +415,47 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
     hold.shift = shift;
     if (hold.count === hold.at.size) {
       const mx = shift[0] - hold.followed[0], my = shift[1] - hold.followed[1];
-      if (Math.abs(mx) > 0.01 || Math.abs(my) > 0.01) {
+      if ((Math.abs(mx) > 0.01 || Math.abs(my) > 0.01) && !focusing.current) {
         const c = g.centerAt() as unknown as { x: number; y: number } | undefined;
         if (c) g.centerAt(c.x + mx, c.y + my);
       }
     }
     hold.followed = shift;
     hold.count = hold.at.size;
+  };
+
+  // Move the view, smoothly, so this artist is in the middle of what's on show: beside the artist panel on wide
+  // screens (a box over the graph's right side) and above the bottom sheet on phones. Animated here, a frame at a
+  // time, rather than by the graph's own centerAt(x, y, ms): the layout may still be moving the artist, so each
+  // frame aims at where it is now, and the camera's following of held artists (follow) waits until it's there
+  // (its moves would cut the graph's own animation short).
+  const focusing = useRef<number | null>(null);
+  const focusOn = (n: GraphNode) => {
+    const g = graphRef.current, el = containerRef.current;
+    if (!g || !el || n.x === undefined || n.y === undefined) return;
+    const box = el.getBoundingClientRect();
+    let dx = 0, dy = 0;   // where the middle of what's on show is, from the canvas's middle (screen pixels)
+    const panel = document.querySelector<HTMLElement>(".info-panel");
+    if (panel) {
+      if (panel.offsetWidth < box.width * 0.7) dx = -(panel.offsetWidth + 20) / 2;   // the side panel and its margin
+      else dy = -Math.max(0, box.bottom - (window.innerHeight - panel.offsetHeight)) / 2;   // the bottom sheet
+    }
+    const from = g.centerAt() as unknown as { x: number; y: number } | undefined;
+    if (focusing.current !== null) cancelAnimationFrame(focusing.current);
+    const instant = !from || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const start = performance.now();
+    const step = () => {
+      const k = g.zoom();
+      const tx = (n.x ?? 0) - dx / k, ty = (n.y ?? 0) - dy / k;
+      const t = instant ? 1 : Math.min(1, (performance.now() - start) / FOCUS_MS);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;   // ease in and out
+      g.centerAt(instant ? tx : from!.x + (tx - from!.x) * e, instant ? ty : from!.y + (ty - from!.y) * e);
+      if (t < 1) { focusing.current = requestAnimationFrame(step); return; }
+      focusing.current = null;
+      // follow starts afresh from here
+      held.current.followed = held.current.shift;
+    };
+    step();
   };
 
   // Fit every bubble (not just node centres, as zoomToFit does) into the view
@@ -261,19 +476,30 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
     g.zoom(Math.max(k, 0.05), ms);
   };
 
-  // Fit the graph to the view when it first appears (the first search, or the first after Reset): once soon,
-  // and again when the layout has settled. Later additions and removals leave the camera where it is.
+  // Fit the graph to the view when it first appears (the first search, or the first after Reset): once soon, and
+  // again when the layout has settled. After that the view moves (smoothly) to each artist added.
   const fitPending = useRef(false);
   const wasEmpty = useRef(true);
+  const focusHandled = useRef<Props["focusRequest"]>(undefined);
   useEffect(() => {
     const empty = data.nodes.length === 0;
-    if (!empty && wasEmpty.current) {
+    const appeared = !empty && wasEmpty.current;
+    if (appeared) {
       fitPending.current = true;
       setTimeout(() => fit(400), 500);
     }
     wasEmpty.current = empty;
+    // The artist a search found (unless the graph has only just appeared, when the whole of it is fitted instead)
+    if (focusRequest && focusRequest !== focusHandled.current) {
+      focusHandled.current = focusRequest;
+      const n = placed.current.get(focusRequest.id);
+      if (n && !appeared) {
+        fitPending.current = false;   // the view is on the artist now; a fit when the layout settles would undo it
+        setTimeout(() => focusOn(n), 50);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
+  }, [data, focusRequest]);
 
   // Touch screens: two fingers always pan and zoom, wherever they land. The graph's own pinch only works when both
   // fingers start on the background: a finger on an artist goes to dragging that artist (and lifting it selects it),
@@ -370,13 +596,19 @@ export function GraphView({ data: incoming, onNodeClick, onBackgroundClick }: Pr
         graphData={data}
         nodeLabel={isTouch ? "" : "name"}
         nodeColor="color"
-        onNodeClick={onNodeClick}
+        onNodeClick={(node) => {
+          onNodeClick(node);
+          // Once the artist panel is on show, so the artist lands beside it
+          requestAnimationFrame(() => requestAnimationFrame(() => focusOn(node as GraphNode)));
+        }}
         onNodeDrag={(node) => { held.current.at.delete(node as GraphNode); }}
+        onNodeDragEnd={() => savePositions(data.nodes as GraphNode[])}
         onBackgroundClick={onBackgroundClick}
         onLinkClick={onBackgroundClick}
         onEngineTick={() => { setForces(); follow(); }}
         onEngineStop={() => {
           release();
+          savePositions(data.nodes as GraphNode[]);
           if (!fitPending.current) return;
           fitPending.current = false;
           fit(400);

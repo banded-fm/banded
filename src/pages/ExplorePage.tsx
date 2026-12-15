@@ -119,6 +119,7 @@ export function ExplorePage() {
     });
   }, []);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ id: string } | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [dbReady, setDbReady] = useState(isDbLoaded());
   const [error, setError] = useState<string | null>(null);
@@ -190,6 +191,7 @@ export function ExplorePage() {
           }
           // The box still shows this text: + again (after Reset, say) means this same artist, not a namesake.
           pendingNode.current = { name: artistName, id: found };
+          setFocusRequest({ id: found });   // the view moves to them, new or already on show
           graph.save();
           setVersion((v) => v + 1);
         }
@@ -258,7 +260,7 @@ export function ExplorePage() {
       {error && <div style={{ color: "#7A1631", padding: "0.5rem 1rem" }}>{error}</div>}
       <div style={{ display: "flex", flex: 1, overflow: "hidden", position: "relative" }}>
         <div style={{ flex: 1, display: "flex", position: "relative", minWidth: 0 }}>
-          <GraphView data={graphData} onNodeClick={handleNodeClick} onBackgroundClick={closePanel} />
+          <GraphView data={graphData} onNodeClick={handleNodeClick} onBackgroundClick={closePanel} focusRequest={focusRequest} />
         </div>
         {sheetNode && <SheetScrim closing={sheetClosing} onClose={() => setSelectedNode(null)} />}
         {sheetNode && (
