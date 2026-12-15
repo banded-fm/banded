@@ -1,7 +1,7 @@
 {
  "about": "Daily Six Degrees puzzles, in schedule order (day 0 = DAILY_START in src/game/puzzles.ts). path = the artists in between on the closest connection through known artists; par = path.length + 1. Day n plays puzzles[n % puzzles.length]. See PUZZLES.md.",
- "generated_at": "2026-12-14T08:07:46+00:00",
- "graph_built_at": "2026-12-14T07:59:53+00:00",
+ "generated_at": "2026-12-15T00:44:25+00:00",
+ "graph_built_at": "2026-12-15T00:40:23+00:00",
  "musicbrainz_dump": "20261210-162346",
  "known_editions": 10,
  "puzzles": [
