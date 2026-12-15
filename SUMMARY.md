@@ -330,6 +330,8 @@ src/
 │                            world map (scenes/world-low.svg, -high.svg zoomed in), a dot per city; an open city amid its scattered scenes,
 │                            named and joined to it by lines; era colours rose to maroon; land drawn as dots; pan/zoom/pinch; filters (text, city, decades) behind a filter button; ?scene=<id>.
 │                            A scene's panel ends in "View in Graph": /graph?expand=<its artists' MBIDs>.
+│                            City names (scenes/sceneMap.ts labelCities): biggest city first, below its dot, else right, left
+│                            or above, wherever no other name, other city's dot or line of the heading is; else no name.
 ├── components/
 │   ├── Chevron.tsx       — The design's row arrow (a 9x16 maroon chevron): on Connection's breakdown rows (22px after the score,
 │   │                       18px on phones; turns to point down while a row is open in place) and the phone home page's rows.

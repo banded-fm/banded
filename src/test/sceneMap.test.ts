@@ -93,6 +93,25 @@ describe("scene map helpers", () => {
     expect(crowd.size).toBeLessThan(5);
   });
 
+  it("keeps city names clear of the heading, moving them aside or leaving them out", () => {
+    const heading = [{ left: 40, right: 400, top: 30, bottom: 110 }];
+    const labels = labelCities([
+      { id: "under", x: 200, y: 70, count: 9, width: 50 },      // its dot under the heading: no room for a name
+      { id: "edge", x: 200, y: 100, count: 8, width: 50 },      // its spot below is still under it: moved below
+      { id: "beside", x: 420, y: 70, count: 7, width: 50 },     // just right of it: name goes right, not left
+      { id: "clear", x: 200, y: 300, count: 6, width: 50 },
+    ], 7, 13, heading);
+    expect(labels.has("under")).toBe(false);
+    const hits = (id: string, x: number, y: number, w: number) => {
+      const l = labels.get(id)!;
+      const left = l.anchor === "middle" ? x + l.dx - w / 2 : l.anchor === "end" ? x + l.dx - w : x + l.dx;
+      return left < 400 && left + w > 40 && y + l.dy - 6.5 < 110 && y + l.dy + 6.5 > 30;
+    };
+    expect(hits("edge", 200, 100, 50)).toBe(false);
+    expect(labels.get("beside")?.anchor).toBe("start");
+    expect(labels.get("clear")).toEqual({ dx: 0, dy: 16.5, anchor: "middle" });
+  });
+
   it("projects latitude and longitude onto the Mercator world map", () => {
     const [x0, y0] = project(WORLD.north, WORLD.west);
     expect(x0).toBeCloseTo(0, 6);

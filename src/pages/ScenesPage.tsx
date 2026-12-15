@@ -63,6 +63,11 @@ export function ScenesPage() {
 
   const boxRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  // Where the heading's lines of text sit over the map (screen pixels from the map's top left, a little margin
+  // round each), so no city's name goes under them. Each line's own box, not the heading's: a short last line
+  // leaves the map beside it free.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [headingLines, setHeadingLines] = useState<Room[]>([]);
   const centred = useRef(false);
   const [worldHigh, setWorldHigh] = useState<string | null>(null);
 
@@ -112,6 +117,25 @@ export function ScenesPage() {
     const up = size.h / 7;
     setView((v) => (v === HOME ? { ...HOME, cy: HOME.cy + up * viewBox(HOME, size.w, size.h).unitsPerPx } : v));
   }, [size.w, size.h]);
+
+  useLayoutEffect(() => {
+    const h = headingRef.current, svg = svgRef.current;
+    if (!h || !svg) { setHeadingLines((l) => (l.length ? [] : l)); return; }
+    const measure = () => {
+      const at = svg.getBoundingClientRect(), range = document.createRange(), m = 4;
+      range.selectNodeContents(h);
+      const lines = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => ({
+        left: r.left - at.left - m, right: r.right - at.left + m, top: r.top - at.top - m, bottom: r.bottom - at.top + m,
+      }));
+      setHeadingLines((old) => (JSON.stringify(old) === JSON.stringify(lines) ? old : lines));
+    };
+    measure();
+    // The heading's size follows the window's (and fonts load late)
+    const ro = new ResizeObserver(measure);
+    ro.observe(h);
+    document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  }, [open !== null, size.w, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const vb = viewBox(view, size.w, size.h);
   const upp = vb.unitsPerPx;
@@ -328,7 +352,8 @@ export function ScenesPage() {
   // Names at the zoom the city opened at or closer; zoomed further out they'd overlap.
   const showNames = open !== null && around.length > 0 && upp <= open.upp * 1.05;
   const otherBubbles = bubbles.filter((b) => b.cityId !== openCityId);
-  // Every city on screen gets its name where there's room, biggest first (hidden while a city is open).
+  // Every city on screen gets its name where there's room, biggest first, clear of the heading (hidden while a city
+  // is open).
   const cityNames = useMemo(() => {
     if (openCityId) return new Map<string, CityLabel & { width: number }>();
     const width = textWidth(svgRef.current);
@@ -339,8 +364,8 @@ export function ScenesPage() {
       return [{ id: b.cityId, x: px, y: py, count: b.count, width: width(b.city, LABEL_PX) }];
     });
     const widths = new Map(onScreen.map((c) => [c.id, c.width]));
-    return new Map([...labelCities(onScreen, DOT_PX)].map(([id, l]) => [id, { ...l, width: widths.get(id)! }]));
-  }, [bubbles, openCityId, vb.x, vb.y, upp, size.w, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
+    return new Map([...labelCities(onScreen, DOT_PX, 13, headingLines)].map(([id, l]) => [id, { ...l, width: widths.get(id)! }]));
+  }, [bubbles, openCityId, vb.x, vb.y, upp, size.w, size.h, headingLines]); // eslint-disable-line react-hooks/exhaustive-deps
   const openName = openCity_?.city;
   const r = DOT_PX * upp;
 
@@ -501,7 +526,7 @@ export function ScenesPage() {
           </div>
         )}
         {/* Only while choosing a city: once one is open, its scene names fill the map (and the close button sits top right) */}
-        {!open && <h1 className="scenes-heading" style={styles.heading1}>Select a city to see its scenes</h1>}
+        {!open && <h1 ref={headingRef} className="scenes-heading" style={styles.heading1}>Select a city to see its scenes</h1>}
         {error && <p role="alert" style={styles.error}>{error}</p>}
         {sheetScene && <SheetScrim closing={sheetClosing} onClose={() => select(null)} />}
         {sheetScene && <ScenePanel scene={sheetScene} artistsBy={data?.artists_by} closing={sheetClosing} onClose={() => select(null)} />}

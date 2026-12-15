@@ -95,16 +95,18 @@ export interface CityLabel { dx: number; dy: number; anchor: "start" | "middle" 
 
 /**
  * Names for the cities on screen, biggest (most scenes) first: each goes below its dot, or else to its right,
- * left or above, wherever it overlaps no other name or dot; a city with no such spot goes unnamed until zoomed in.
- * Positions are screen pixels; `width` is the name's width there, `dot` the dot's radius.
+ * left or above, wherever it overlaps no other name or dot and nothing in `keepClear` (the heading over the map);
+ * a city with no such spot goes unnamed until zoomed in or moved clear. Positions are screen pixels; `width` is the
+ * name's width there, `dot` the dot's radius.
  */
 export function labelCities(
   cities: { id: string; x: number; y: number; count: number; width: number }[], dot: number, height = 13,
+  keepClear: Room[] = [],
 ): Map<string, CityLabel> {
   type Box = [number, number, number, number];
   const hit = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const dots: Box[] = cities.map((c) => [c.x - dot, c.y - dot, c.x + dot, c.y + dot]);
-  const names: Box[] = [];
+  const names: Box[] = keepClear.map((r) => [r.left, r.top, r.right, r.bottom]);
   const out = new Map<string, CityLabel>();
   const order = cities.map((_, i) => i).sort((a, b) =>
     cities[b]!.count - cities[a]!.count || cities[a]!.id.localeCompare(cities[b]!.id));
