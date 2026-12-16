@@ -72,6 +72,10 @@ export async function bfsDistancesAsync(
 /** How far the distances are looked for: beyond this an artist is "4+ away" (and not in the map). */
 export const AWAY_DEPTH = 3;
 
+/** How far from the end, as in the shared squares (green, yellow, orange, red), in Direction B's mark hues: teal
+ * the end, ochre 1 away, orange 2 away, maroon 3 or more. */
+export const AWAY_COLOURS = ["#1F7A74", "#B87A0A", "#D4561A", "#7A1631"];
+
 /** "1 away", "3 away", "4+ away" (an artist not within AWAY_DEPTH). */
 export function awayLabel(d: number | undefined): string {
   return d === undefined ? `${AWAY_DEPTH + 1}+ away` : `${d} away`;
