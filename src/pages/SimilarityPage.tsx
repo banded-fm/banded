@@ -1,4 +1,5 @@
 import { SwissLine } from "../components/SwissLine";
+import { SheetClose } from "../components/SheetClose";
 import { PHONE, useMediaQuery } from "../components/useMediaQuery";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
@@ -401,10 +402,12 @@ function ConnectionPanel({
   const path = pair.path;
   const Box = inline ? "div" : "aside";
   return (
-    <Box id="connection-panel" className={inline ? undefined : `info-panel${closing ? " sheet-closing" : ""}`} style={inline ? panelStyles.inline : panelStyles.panel} aria-label="How they connect">
+    <Box id="connection-panel" className={inline ? undefined : `info-panel has-sheet-x${closing ? " sheet-closing" : ""}`} style={inline ? panelStyles.inline : panelStyles.panel} aria-label="How they connect">
+      {!inline && <SheetClose onClose={onClose} label="Close panel" />}
+      <div className="sheet-scroll">
       {!inline && <div style={panelStyles.header}>
         <span style={{ ...panelStyles.badge, background: scoreColor(pair.score) }}>{pair.score}/100</span>
-        <button onClick={onClose} className="info-close" style={panelStyles.close} aria-label="Close panel">
+        <button onClick={onClose} className="info-close sheet-x-inline" style={panelStyles.close} aria-label="Close panel">
           ×
         </button>
       </div>}
@@ -423,6 +426,7 @@ function ConnectionPanel({
         <h3 style={panelStyles.heading}>Score</h3>
         <p style={panelStyles.muted}>{scoreFormula(pair, MIN_STRENGTH)}</p>
       </section>
+    </div>
     </Box>
   );
 }

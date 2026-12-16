@@ -367,6 +367,8 @@ src/
 │   ├── SheetDialog.tsx   — A modal card with a × (Play's share and help dialogs): a bottom sheet on phones (.sheet-dialog), rising in and sliding away.
 │   ├── ScoreSettingsDialog.tsx — Connection's and Upcoming's scoring settings: a checkbox and weight slider per type, Reset to defaults.
 │   ├── PlayHelp.tsx      — Play's How to play: picking a step and the list's order, distance colours, the hint, custom games.
+│   ├── SheetClose.tsx    — Phones: a bottom sheet's close button, a square above the sheet's top right, outside its scrolling content
+│   │                       (.has-sheet-x > .sheet-scroll), so it's reachable however far the sheet is scrolled; the sheet's own × (.sheet-x-inline) is for wide screens.
 │   ├── SheetScrim.tsx    — Phones: the dim layer behind every bottom sheet (artist, connection, concert, scene panels and the legend); a tap closes the sheet. Sheets rise in and the scrim fades in (index.css), and slide away when closed.
 │   ├── useMediaQuery.ts  — useMediaQuery / PHONE: whether the phone layout applies, kept up to date.
 │   ├── useLingering.ts   — Keeps a closed bottom sheet on screen for its slide-away (SHEET_CLOSE_MS); phones only unless asked (Play's custom game sheet and its in-place form).

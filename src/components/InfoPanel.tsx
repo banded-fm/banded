@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SheetClose } from "./SheetClose";
 import type { GraphNode } from "../graph/types";
 import { ListenLinks } from "./ListenLinks";
 import { getArtistDetails, getDb, isDbLoaded, type ArtistDetails } from "../db/graphDb";
@@ -62,7 +63,9 @@ export function InfoPanel({ node, onClose, expanded = false, busy = false, onExp
   const disambiguation = loaded?.disambiguation ?? (node.type === "artist" ? node.disambiguation : undefined);
 
   return (
-    <aside className={`info-panel${closing ? " sheet-closing" : ""}`} style={styles.panel} aria-label="Node details">
+    <aside className={`info-panel has-sheet-x${closing ? " sheet-closing" : ""}`} style={styles.panel} aria-label="Node details">
+      <SheetClose onClose={onClose} label="Close panel" />
+      <div className="sheet-scroll">
       <div style={styles.header}>
         {/* The type, then Spotify's and YouTube's icons beside it (as in Upcoming's concert panel) */}
         <div style={styles.headerStart}>
@@ -71,7 +74,7 @@ export function InfoPanel({ node, onClose, expanded = false, busy = false, onExp
           </span>
           {isMusicBrainzArtist(node) && <ListenLinks name={node.name} mbid={node.id} />}
         </div>
-        <button onClick={onClose} className="info-close" style={styles.closeBtn} aria-label="Close panel">
+        <button onClick={onClose} className="info-close sheet-x-inline" style={styles.closeBtn} aria-label="Close panel">
           ×
         </button>
       </div>
@@ -141,6 +144,7 @@ export function InfoPanel({ node, onClose, expanded = false, busy = false, onExp
           <pre style={styles.pre}>{JSON.stringify(node.metadata, null, 2)}</pre>
         </details>
       )}
+      </div>
     </aside>
   );
 }

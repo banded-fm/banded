@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
+import { SheetClose } from "../components/SheetClose";
 import { Link, useSearchParams } from "react-router-dom";
 import worldLow from "../scenes/world-low.svg?raw";
 import { SelectMenu } from "../components/SelectMenu";
@@ -90,17 +91,6 @@ export function ScenesPage() {
   const selected: PlacedScene | null = placed.find((s) => s.id === selectedId) ?? null;
   // The scene's sheet stays a moment after closing, to slide away (phones)
   const [sheetScene, sheetClosing] = useLingering(selected);
-  // The scene panel's height: on a phone it's a sheet at the bottom, and the map buttons sit just above it.
-  const [sheetH, setSheetH] = useState(0);
-  useLayoutEffect(() => {
-    const el = boxRef.current?.querySelector<HTMLElement>(".scene-panel");
-    if (!el) { setSheetH(0); return; }
-    const measure = () => setSheetH(el.offsetHeight);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [selected?.id]);   // the panel appears once the data has loaded, and changes with the scene
 
   // Phones: the heading sits low (three quarters down the screen), so the world starts higher than centred, a
   // seventh of the map's height up, leaving the heading clear. Once, at the first measure, and only while the view
@@ -384,7 +374,7 @@ export function ScenesPage() {
         </div>
       </div>}
 
-      <div ref={boxRef} className={`scenes-map${selected ? " has-panel" : ""}${open ? " city-open" : ""}`} style={{ ...styles.mapWrap, "--filters-h": `${filtersH}px`, "--sheet-h": `${sheetH}px` } as React.CSSProperties}>
+      <div ref={boxRef} className={`scenes-map${selected ? " has-panel" : ""}${open ? " city-open" : ""}`} style={{ ...styles.mapWrap, "--filters-h": `${filtersH}px` } as React.CSSProperties}>
         <svg
           ref={svgRef}
           viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
@@ -515,8 +505,10 @@ function ScenePanel({ scene, artistsBy, onClose, closing = false }: {
   scene: PlacedScene; artistsBy: ScenesData["artists_by"]; onClose: () => void;
 }) {
   return (
-    <aside className={`scene-panel${closing ? " sheet-closing" : ""}`} style={styles.panel} aria-label={scene.name}>
-      <button type="button" onClick={onClose} aria-label="Close" style={styles.close}>✕</button>
+    <aside className={`scene-panel has-sheet-x${closing ? " sheet-closing" : ""}`} style={styles.panel} aria-label={scene.name}>
+      <SheetClose onClose={onClose} />
+      <div className="sheet-scroll">
+      <button type="button" onClick={onClose} aria-label="Close" className="sheet-x-inline" style={styles.close}>✕</button>
       <h2 style={styles.panelTitle}>{scene.name}</h2>
       {scene.era && <p style={styles.panelSub}>{scene.era.label}</p>}
       {/* Genres as pills, without a heading: they read as genres on their own. */}
@@ -536,6 +528,7 @@ function ScenePanel({ scene, artistsBy, onClose, closing = false }: {
           View in Graph
         </Link>
       )}
+      </div>
     </aside>
   );
 }
