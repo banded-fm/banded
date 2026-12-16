@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react
 import { flushSync } from "react-dom";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
+import { SheetClose } from "../components/SheetClose";
 import { PHONE, useMediaQuery } from "../components/useMediaQuery";
 import { SwissLine } from "../components/SwissLine";
 import { useSearchParams } from "react-router-dom";
@@ -1019,12 +1020,12 @@ export function PlayPage() {
       )}
       {isPhone && customShown && customOnStart === showStart && state.status !== "error" && <>
         <SheetScrim onClose={closeCustom} everywhere closing={customClosing} />
-          <div ref={customFormRef} className={`play-custom custom-sheet${customClosing ? " sheet-closing" : ""}`} style={styles.customForm} role="dialog" aria-modal="true" aria-label="Custom game">
-            <div style={styles.customHead}>
+          <div ref={customFormRef} className={`play-custom custom-sheet has-sheet-x${customClosing ? " sheet-closing" : ""}`} style={styles.customSheet} role="dialog" aria-modal="true" aria-label="Custom game">
+            <SheetClose onClose={closeCustom} />
+            <div className="sheet-scroll" style={styles.customForm}>
               <span className="eyebrow">Custom game</span>
-              <button type="button" onClick={closeCustom} className="info-close" style={styles.customClose} aria-label="Close">×</button>
+              {customFields}
             </div>
-            {customFields}
           </div>
       </>}
       <PlayHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
@@ -1208,8 +1209,8 @@ const styles: Record<string, React.CSSProperties> = {
   // The sheet's fields and button at the site's usual sizes: Play's filter box, its Start game button (phones: index.css)
   customInput: { width: "100%", height: "48px", padding: 0, fontSize: "22px", letterSpacing: "-0.03em" },
   customStartBtn: { height: "48px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 20px", border: "none", background: "#7A1631", color: "#F3ECE1", fontWeight: 500, fontSize: "15px", cursor: "pointer", textAlign: "center" },
-  customHead: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "-8px" },
-  customClose: { background: "none", border: "none", color: "#2E0A14", fontSize: "1.75rem", lineHeight: 1, cursor: "pointer", minWidth: "44px", minHeight: "44px", marginRight: "-12px" },
+  // The sheet holds the close button (above it) and the scrolling form
+  customSheet: { display: "flex", flexDirection: "column" },
   customHint: { color: "#2E0A14", fontSize: "16px", fontWeight: 400, lineHeight: 1.4, maxWidth: "420px" },
   customError: { color: "#7A1631", fontSize: "15px" },
   startBtn: { height: "64px", marginTop: "16px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 24px", border: "none", background: "#7A1631", color: "#F3ECE1", fontWeight: 500, fontSize: "20px", cursor: "pointer", textAlign: "center" },

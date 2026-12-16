@@ -1,4 +1,5 @@
 import { SwissLine } from "../components/SwissLine";
+import { SheetClose } from "../components/SheetClose";
 import { PHONE, useMediaQuery } from "../components/useMediaQuery";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
@@ -413,7 +414,9 @@ function ConcertPanel({ concert: c, running, onClose, closing = false, inline = 
     ?? pairs.find((p) => p.path && p.path.length === 0)?.node?.id;
   const Box = inline ? "div" : "aside";
   return (
-    <Box id="concert-panel" className={inline ? undefined : `info-panel${closing ? " sheet-closing" : ""}`} style={inline ? panelStyles.inline : panelStyles.panel} aria-label="How this concert fits">
+    <Box id="concert-panel" className={inline ? undefined : `info-panel has-sheet-x${closing ? " sheet-closing" : ""}`} style={inline ? panelStyles.inline : panelStyles.panel} aria-label="How this concert fits">
+      {!inline && <SheetClose onClose={onClose} label="Close panel" />}
+      <div className="sheet-scroll">
       <div style={panelStyles.header}>
         <div style={styles.headerStart}>
           {c.scored && c.artistFound ? (
@@ -423,7 +426,7 @@ function ConcertPanel({ concert: c, running, onClose, closing = false, inline = 
           )}
           <ListenLinks name={c.artistName} mbid={headlinerId} />
         </div>
-        {!inline && <button onClick={onClose} className="info-close" style={panelStyles.close} aria-label="Close panel">
+        {!inline && <button onClick={onClose} className="info-close sheet-x-inline" style={panelStyles.close} aria-label="Close panel">
           ×
         </button>}
       </div>
@@ -466,6 +469,7 @@ function ConcertPanel({ concert: c, running, onClose, closing = false, inline = 
           )}
         </>
       )}
+    </div>
     </Box>
   );
 }

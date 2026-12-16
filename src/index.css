@@ -711,11 +711,26 @@ input[type="checkbox"] { accent-color: var(--maroon); }
   }
   .scenes-controls { padding-left: 16px !important; padding-right: 16px !important; }
   .scenes-map p[style] { left: 16px !important; }
-  .scenes-map.has-panel .scenes-zoom {
-    bottom: calc(var(--sheet-h, 55%) + 0.75rem); /* just above the sheet, at its measured height */
-  }
 }
 
+
+/* Bottom sheets' close button (SheetClose). Wide screens: hidden (panels keep their own, .sheet-x-inline). Phones: a
+   square above the sheet's top right, outside its scrolling content (.sheet-scroll; the sheet itself no longer
+   scrolls), so it can be reached however far the sheet is scrolled; the sheet's own × is hidden. */
+.sheet-x { display: none; }
+.sheet-scroll { display: contents; }
+@media (max-width: 640px) {
+  .has-sheet-x { overflow: visible !important; display: flex !important; flex-direction: column !important; }
+  .has-sheet-x > .sheet-scroll { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .custom-sheet > .sheet-scroll { display: flex; }
+  .sheet-x-inline { display: none !important; }
+  .sheet-x {
+    display: flex; align-items: center; justify-content: center;
+    position: absolute; right: 12px; top: -60px; /* 8px above the sheet's 8px top band */
+    width: 44px; height: 44px; padding: 0;
+    background: var(--paper); color: var(--deep); border: 2px solid var(--deep); cursor: pointer;
+  }
+}
 
 /* Phone bottom sheets rising in (index.css phone block), and their scrim */
 @keyframes sheet-up { from { transform: translateY(100%); } }
@@ -757,7 +772,7 @@ input[type="checkbox"] { accent-color: var(--maroon); }
 }
 @media (max-width: 640px) {
   /* The custom game sheet's boxes as small as Play's filter box on phones; gaps to match */
-  .custom-sheet { gap: 14px !important; }
+  .custom-sheet .sheet-scroll { gap: 14px !important; }
   .custom-sheet input { height: 44px !important; font-size: 18px !important; }
 }
 
@@ -788,10 +803,10 @@ input[type="checkbox"] { accent-color: var(--maroon); }
   .sheet-dialog {
     margin: auto 0 0 !important; width: 100% !important; max-width: 100% !important;
     border: none !important; border-top: 8px solid var(--deep) !important; box-shadow: none !important;
-    max-height: 85dvh !important; overflow-y: auto !important;
+    overflow: visible !important;
     animation: sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .sheet-dialog > div { padding: 20px 16px max(24px, env(safe-area-inset-bottom)) !important; }
+  .sheet-dialog > .sheet-dialog-body { padding: 20px 16px max(24px, env(safe-area-inset-bottom)) !important; max-height: 85dvh !important; overscroll-behavior: contain; }
   .sheet-dialog::backdrop { animation: scrim-in 0.25s ease-out; }
   .sheet-dialog.sheet-closing::backdrop { animation: scrim-out 0.24s ease-in forwards; }
 }
