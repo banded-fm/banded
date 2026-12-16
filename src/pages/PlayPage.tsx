@@ -10,6 +10,7 @@ import { getDb, isDbLoaded, findNodeByName, bfsShortestPath, findNodeById, dista
 import { AWAY_DEPTH, awayLabel } from "../game/distance";
 import { walkGame, walkKey, type Walk } from "../game/walk";
 import { dailyPuzzle, findPuzzle, localDate, randomPuzzle, type Puzzle, puzzleNumber } from "../game/puzzles";
+import { clearGame, loadDailyGame, loadGame, saveGame, type StoredGame } from "../game/savedGame";
 import { DebugConsole } from "../components/DebugConsole";
 import { ArtistAutocomplete } from "../components/ArtistAutocomplete";
 import { debugLog } from "../debug/DebugLog";
@@ -42,50 +43,6 @@ interface GameState {
   revealed: boolean;
   /** Where the hint was used: the number of steps taken when it was (its list's position). */
   hints?: number[];
-}
-
-const GAME_STORAGE_KEY = "banded_current_game";
-const GAME_TTL_MS = 24 * 60 * 60 * 1000;
-
-interface StoredGame {
-  startArtist: GameArtist;
-  endArtist: GameArtist;
-  startId: string;
-  endId: string;
-  shortestPath: string[];
-  par: number;
-  listed?: boolean;
-  daily?: string;
-  guesses: string[];
-  revealed: boolean;
-  hints?: number[];
-  timestamp: number;
-}
-
-function saveGame(state: StoredGame): void {
-  try {
-    localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify(state));
-  } catch { /* full */ }
-}
-
-function loadGame(): StoredGame | null {
-  const raw = localStorage.getItem(GAME_STORAGE_KEY);
-  if (!raw) return null;
-  try {
-    const stored = JSON.parse(raw) as StoredGame;
-    if (Date.now() - stored.timestamp > GAME_TTL_MS) {
-      localStorage.removeItem(GAME_STORAGE_KEY);
-      return null;
-    }
-    return stored;
-  } catch {
-    localStorage.removeItem(GAME_STORAGE_KEY);
-    return null;
-  }
-}
-
-function clearGame(): void {
-  localStorage.removeItem(GAME_STORAGE_KEY);
 }
 
 function playing(game: StoredGame): GameState {
@@ -122,11 +79,10 @@ function gameFromPuzzle(p: Puzzle, daily?: string): StoredGame {
   };
 }
 
-/** Today's puzzle: the saved game if it is today's, else a fresh one. */
+/** Today's puzzle: as it was left today (under way, won or given up), even after other puzzles; else a fresh one. */
 function todaysGame(): StoredGame {
   const today = localDate();
-  const saved = loadGame();
-  return saved && saved.daily === today ? saved : gameFromPuzzle(dailyPuzzle(today), today);
+  return loadDailyGame(today) ?? gameFromPuzzle(dailyPuzzle(today), today);
 }
 
 const curatedById = (mbid: string) => GAME_ARTISTS.find((a) => a.mbid === mbid);

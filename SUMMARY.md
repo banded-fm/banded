@@ -122,7 +122,9 @@ Game mode (Six Degrees of Music):
         → Every link type counts as a move (as in Explore); moves are listed one per
           artist with their closest kind of connection, band ties first
         → User navigates by selecting from valid connections list
-        → Undo support, no revisiting, game persists 24h in localStorage
+        → Undo support, no revisiting, game persists 24h in localStorage (game/savedGame.ts). Today's puzzle is
+          also kept on its own (banded_daily_game) until another day's replaces it, so after a random or custom
+          game Today's puzzle (or /play) comes back as it was left: under way, or its result once won or given up
     Random Puzzle → another puzzle from the list; Today's Puzzle → back to the daily one
     Custom game → in a bottom sheet on phones (over the start screen or the game); on wide screens it opens in place below the Custom game button, which closes it again; moving between the start screen and the game closes it. Then that puzzle's start
                   screen; user picks any two connected artists/bands (no same-type requirement);
@@ -283,6 +285,7 @@ src/
 │   │                       start/end points and the graph build's curated seeds (process_mb_dump.py reads it).
 │   ├── puzzles.json      — The daily Six Degrees puzzles (1,095, schedule order; day n plays n % length): start, end, the artists in between (par = those + 1).
 │   ├── puzzles.ts        — Reads puzzles.json: dailyPuzzle(date) (day 0 = DAILY_START), findPuzzle, randomPuzzle.
+│   ├── savedGame.ts     — The games kept in localStorage: the one being played (24h) and today's puzzle on its own.
 │   ├── walk.ts           — walkGame: follows the guesses from the start and lists the moves, from the server until the graph loads.
 │   └── PUZZLES.md        — How the puzzles were chosen: difficulty baseline, fame measure, tests, rules, schedule.
 ├── graph/
@@ -539,7 +542,7 @@ CREATE TABLE redirects (old TEXT PRIMARY KEY, new TEXT NOT NULL);
 - **License and ownership**: Rahul Jaisimha owns Banded. The code is under the Functional Source License (FSL-1.1-MIT, `LICENSE.md`): any use but a competing commercial product or service, each version MIT two years after release (versions up to `6603378` were MIT and stay so). Contributors sign `CLA.md` (CLA Assistant, on their first PR): they keep their copyright and give the owner a broad license, including relicensing and commercial use. Third-party data keeps its own terms (MusicBrainz: core CC0, tags and genres CC BY-NC-SA; setlist.fm; Pollstar). The site and `llms.txt` say "source code is public", not "open source" (FSL isn't an OSI license).
 - **Mostly client-side**: The site is static (Cloudflare) and graph queries run in the browser. Network calls are limited to Supabase edge functions (venue search, Tier-2 graph lookups, miss reporting), MusicBrainz (Tier-3 fallback) and Pollstar (concerts).
 - **No Spotify import**: removed. Since February 2026 Spotify's Development Mode allows at most 5 allow-listed users, and Extended Quota Mode is only for established businesses, so a public Spotify top-artists import isn't possible (the About page's FAQ explains this to users).
-- **Game persistence**: 24h in localStorage. New Game clears and regenerates.
+- **Game persistence**: the game being played, 24h in localStorage (`banded_current_game`); today's puzzle also in `banded_daily_game`, so other puzzles don't reset it (`src/game/savedGame.ts`).
 - **Remembered choices**: the liked artists (`likedArtists`: one list for Connection and Discover, saved on every change, MBIDs kept) and Discover's last searched city (`discover.city`, saved when a search finds it) stay in localStorage in this browser. Unreadable saved data is ignored.
 - **Readable without JavaScript**: the app is a client-rendered SPA, so `index.html` carries what a crawler or an agent that fetches the page without running it needs: a description, Open Graph / Twitter tags, a canonical URL, schema.org `WebApplication` JSON-LD, and a plain HTML summary of the site inside `#root` (shown until React replaces it; keep it in step with Home and About). `public/llms.txt` describes each page. Hash routes (`#/graph`) mean search engines see a single URL; per-page indexing would need path routes plus prerendering.
 - **Landmarks**: `Layout` wraps every page in the one `<main>` (display: contents), for screen readers and audits.
