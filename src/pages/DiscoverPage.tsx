@@ -7,6 +7,8 @@ import { searchCities, getCityEvents, type PollstarCity } from "../api/pollstar"
 import { CityAutocomplete } from "../components/CityAutocomplete";
 import { buildTieredGraphAccess } from "./tieredGraphAccess";
 import { MIN_STRENGTH, scoreArtistsAgainstList } from "./similarity";
+import { ScoreSettingsDialog } from "../components/ScoreSettingsDialog";
+import { isDefault, loadScoreSettings, saveScoreSettings, settingsDamping, settingsKey, settingsRepeatMax, settingsWeights, type ScoreSettings } from "./scoreSettings";
 import { panelStyles, PathSteps, scoreColor, scoreFormula } from "../components/ConnectionPath";
 import { CITY_PAGE_SIZE, MAX_CITY_PAGES, pickCity, searchProgress, streamConcerts, type ConcertSearchProgress } from "./concertSearch";
 import { clampRange, defaultRange, formatRange, isoDate, maxDate, type DateRange } from "./dateRange";
@@ -85,6 +87,17 @@ export function DiscoverPage() {
    * paced) → each page listed as soon as it arrives, then moved into place once
    * its headliners are scored.
    */
+  // The scoring settings (shared with Connection). Closing them with a change searches again with them.
+  const [settings, setSettings] = useState<ScoreSettings>(loadScoreSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsAtOpen = useRef("");
+  const openSettings = () => { settingsAtOpen.current = settingsKey(settings); setSettingsOpen(true); };
+  const changeSettings = (next: ScoreSettings) => { setSettings(next); saveScoreSettings(next); };
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    if (concerts && concerts.length > 0 && settingsKey(settings) !== settingsAtOpen.current) void handleFindConcerts();
+  };
+
   const handleFindConcerts = async () => {
     if (!city.trim() || artists.length === 0 || running) return;
     const run = ++runRef.current;
@@ -99,7 +112,11 @@ export function DiscoverPage() {
     setOpenId(null);
     setProgress({ stage: "city", city: null, pagesLoaded: 0, pagesTotal: 0, concertsTotal: 0, scoring: 0, lookingUp: 0 });
 
-    const liked = artists.map(pickedKey).sort().join(",");
+    // Scores are cached per liked-artist list and scoring settings
+    const liked = `${artists.map(pickedKey).sort().join(",")}|${settingsKey(settings)}`;
+    const weights = settingsWeights(settings);
+    const damping = settingsDamping(settings);
+    const repeatMax = settingsRepeatMax(settings);
     try {
       const tiered = await buildTieredGraphAccess();
       await tiered.prepareArtists(artists);
@@ -132,7 +149,7 @@ export function DiscoverPage() {
             // second) is left for scoreLater, after every page is in
             await tiered.prepareArtists(todo, { musicBrainz: false });
             await yieldToBrowser();
-            const graph = tiered.build();
+            const graph = { ...tiered.build(), weights, repeatMax, damping };
             const known = todo.filter((h) => graph.findNodeByName(h));
             await scoreArtistsAgainstList(graph, known, artists, yieldToBrowser, (h, s) => {
               scores.set(h, s);
@@ -146,7 +163,7 @@ export function DiscoverPage() {
             for (const h of headliners) {
               if (isStopped()) return;
               await tiered.prepareArtists([h]);
-              const graph = tiered.build();
+              const graph = { ...tiered.build(), weights, repeatMax, damping };
               const done = (s: { score: number; found: boolean }) => {
                 scoreCache.current.set(`${liked}|${h.toLowerCase()}`, s);
                 onScore(h, s);
@@ -188,6 +205,8 @@ export function DiscoverPage() {
 
   return (
     <div style={styles.page}>
+      <ScoreSettingsDialog open={settingsOpen} onClose={closeSettings} settings={settings} onChange={changeSettings}
+        note={concerts && concerts.length > 0 ? "Closing this rescores the concerts with your changes." : "Used the next time you find concerts."} />
       <div className="page-container split" style={styles.container}>
         {/* The title on the left (the line under it); the fields and concerts in a ruled column on the right */}
         <div className="split-left" style={styles.header}>
@@ -312,6 +331,9 @@ export function DiscoverPage() {
               Find concerts
             </button>
           )}
+          <button type="button" className="score-settings-link" onClick={openSettings} aria-haspopup="dialog" style={settingsLinkStyle}>
+            Scoring settings{isDefault(settings) ? "" : " (changed)"}
+          </button>
         </div>
 
         {error && <p style={styles.error}>{error}</p>}
@@ -537,3 +559,7 @@ const styles: Record<string, React.CSSProperties> = {
   notFound: { fontSize: "12px", letterSpacing: "0.1em", textTransform: "uppercase", color: "#6B4A50", whiteSpace: "nowrap" },
   concertMeta: { fontSize: "13px", fontWeight: 400, color: "#6B4A50" },
 };
+
+/** The "Scoring settings" link under the main button: close under it (the form's 28px gap taken back, all but 4px; its 44px tap
+ * height keeps the text 12px further), and the space below its text taken back too. */
+const settingsLinkStyle: React.CSSProperties = { alignSelf: "flex-start", margin: "-24px 0 -12px", minHeight: "44px", padding: 0, border: "none", background: "transparent", color: "#7A1631", fontSize: "15px", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: "3px", cursor: "pointer" };

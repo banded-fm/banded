@@ -264,6 +264,40 @@ input[type="checkbox"] { accent-color: var(--maroon); }
 /* Play's help button on the start screen: by Par on phones, above Start game on wide screens */
 .play-start-help-phone { display: none; }
 
+/* Scoring settings (ScoreSettingsDialog). Each row is a grid: label | slider | box(es) on wide screens; on phones the
+   label and box(es) on top and the slider across the whole width under them (in the 640px block). */
+.score-setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 116px; grid-template-areas: "label slider boxes"; align-items: center; column-gap: 16px; }
+.score-setting-label { grid-area: label; }
+.score-setting-slider { grid-area: slider; min-width: 0; }
+.score-setting-boxes { grid-area: boxes; }
+/* The track is a span under the inputs (.score-bar: 4px, filled from --lo to --hi); the inputs draw only their
+   18px square thumbs, so the default's mark (left: 9px + default × (100% − 18px)) sits where a thumb's centre would */
+.score-bar { background: linear-gradient(to right, var(--rule) var(--lo), var(--maroon) var(--lo), var(--maroon) var(--hi), var(--rule) var(--hi)); }
+.score-slider { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+.score-slider:disabled { cursor: default; }
+.score-slider::-webkit-slider-runnable-track { height: 4px; background: transparent; }
+.score-slider::-moz-range-track { height: 4px; background: transparent; }
+.score-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; background: var(--maroon); border: none; }
+.score-slider::-moz-range-thumb { width: 18px; height: 18px; background: var(--maroon); border: none; border-radius: 0; }
+.score-slider:disabled::-webkit-slider-thumb { background: var(--muted); }
+.score-slider:disabled::-moz-range-thumb { background: var(--muted); }
+.score-slider:focus-visible { outline: none; }
+.score-slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--deep); outline-offset: 2px; }
+.score-slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--deep); outline-offset: 2px; }
+/* A range's two inputs, one over the other: only the thumbs take the pointer */
+.score-range .score-slider { pointer-events: none; }
+.score-range .score-slider::-webkit-slider-thumb { pointer-events: auto; }
+.score-range .score-slider::-moz-range-thumb { pointer-events: auto; }
+/* A setting turned off: greyed, all but its checkbox (which greys too when it can't be ticked: free steps while
+   damping is off) */
+.score-setting-off .score-setting-label > span, .score-setting-off > :not(.score-setting-label),
+.score-setting-locked input[type="checkbox"] { opacity: 0.55; }
+.score-setting-off .score-setting-label > span { color: var(--muted); }
+@media (max-width: 640px) {
+  .score-setting { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label boxes" "slider slider"; row-gap: 2px; }
+}
+.score-value:disabled { color: var(--muted) !important; border-bottom-color: var(--rule) !important; }
+
 /* Play: the dialogs' backdrop */
 .sheet-dialog::backdrop { background: rgba(46, 10, 20, 0.6); }
 

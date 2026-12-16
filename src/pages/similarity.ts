@@ -50,6 +50,8 @@ export interface PathStep {
   weight: number;
   /** The weight before hub damping: REL_WEIGHTS, raised for repeats (see REPEATS). Defaults to `weight`. */
   baseWeight?: number;
+  /** The one-time weight (REL_WEIGHTS or the viewer's), when repeats raised it to baseWeight. */
+  plainWeight?: number;
   /** How often (song credits, shows), when the graph knows. */
   count?: number;
   /** The hub artists that damped this hop: their count of this kind of link. */
@@ -89,7 +91,19 @@ export interface GraphAccess {
    * Optional; undefined when unknown, and then the hop isn't damped.
    */
   degree?(nodeId: string, relType: string): number | undefined;
+  /**
+   * The viewer's weights per relationship type (the scoring settings), in place of REL_WEIGHTS for the types
+   * they name; 0 leaves that type out of the search. Optional: without it, REL_WEIGHTS.
+   */
+  weights?: Weights;
+  /** The top of each repeatable type's range (REPEATS max), the viewer's in place of the defaults. */
+  repeatMax?: Weights;
+  /** The viewer's hop damping (the scoring settings), in place of FREE_HOPS / HOP_DAMPING. */
+  damping?: Damping;
 }
+
+/** Weights per relationship type, 0..1 (0: not used). */
+export type Weights = Partial<Record<string, number>>;
 
 /** The node an artist reference means: by ID when it has one (and the graph can look ids up), else by name. */
 export function resolveArtist(graph: GraphAccess, ref: ArtistRef): SimNode | null {
@@ -124,8 +138,8 @@ export const REL_WEIGHTS: Record<string, number> = {
 /** Fallback weight for any relationship type not in REL_WEIGHTS. */
 export const DEFAULT_REL_WEIGHT = 0.25;
 
-export function relWeight(relType: string): number {
-  return REL_WEIGHTS[relType] ?? DEFAULT_REL_WEIGHT;
+export function relWeight(relType: string, weights?: Weights): number {
+  return weights?.[relType] ?? REL_WEIGHTS[relType] ?? DEFAULT_REL_WEIGHT;
 }
 
 /**
@@ -147,28 +161,30 @@ export function relDistance(relType: string): number {
  * How repeating a relationship makes it stronger. REL_WEIGHTS is the weight of a
  * one-time tie.
  *  - `closeGap`: each repeat after the first closes this share of the remaining
- *    gap to `max` (default 1.0), so a frequent collaborator is closer than a
- *    one-time one (collaborating: 0.8 -> 0.84 -> 0.87 ... 0.97 at 10 songs).
- *    Producing climbs slowly to a ceiling below every other relationship's
- *    one-time weight: 0.30 once, 0.46 for 5 songs, 0.61 for an album (12),
- *    0.71 for two, never above 0.75.
- *  - `repeated`: the weight for twice or more, however many more: opening for a
- *    band twice is as telling as opening for them 400 times, and once is
- *    already close.
+ *    gap to `max`, so a frequent collaborator is closer than a one-time one
+ *    (collaborating: 0.8 -> 0.84 -> 0.87 ... 0.97 at 10 songs). Producing climbs
+ *    slowly to a ceiling below every other relationship's one-time weight: 0.30
+ *    once, 0.46 for 5 songs, 0.61 for an album (12), 0.71 for two, never above 0.75.
+ *  - no `closeGap`: twice or more, however many more, is `max` (opening: 0.8 once,
+ *    0.9 for two shows or 400): opening for a band twice is as telling as opening
+ *    for them 400 times, and once is already close.
+ * `max` is the top of the type's range: the viewer can set it (GraphAccess.repeatMax).
+ * A weight at or above it stays as set; a type turned off (0) stays off.
  */
-export const REPEATS: Record<string, { closeGap: number; max?: number } | { repeated: number }> = {
-  collaborated_with: { closeGap: 0.2 },
+export const REPEATS: Record<string, { closeGap?: number; max: number }> = {
+  collaborated_with: { closeGap: 0.2, max: 1 },
   produced_for: { closeGap: 0.1, max: 0.75 },
-  opened_for: { repeated: 0.9 },
+  opened_for: { max: 0.9 },
 };
 
 /** A relationship's weight given how often it happened (unknown count = once). */
-export function repeatWeight(relType: string, count?: number): number {
-  const w = relWeight(relType);
+export function repeatWeight(relType: string, count?: number, weights?: Weights, repeatMax?: Weights): number {
+  const w = relWeight(relType, weights);
   const rule = REPEATS[relType];
-  if (!rule || count === undefined || count <= 1) return w;
-  if ("repeated" in rule) return Math.max(w, rule.repeated);
-  const max = rule.max ?? 1;
+  if (!rule || w <= 0 || count === undefined || count <= 1) return w;
+  const max = repeatMax?.[relType] ?? rule.max;
+  if (w >= max) return w;
+  if (rule.closeGap === undefined) return max;
   return max - (max - w) * (1 - rule.closeGap) ** (count - 1);
 }
 
@@ -217,6 +233,8 @@ export interface PairScore {
   strength?: number;
   /** This pair's score, 0..100. */
   score: number;
+  /** The hop damping it was scored with, when not the defaults (the viewer's scoring settings). */
+  damping?: Damping;
 }
 
 export interface SimilarityResult {
@@ -254,14 +272,28 @@ export const QUICK_MIN_STRENGTH = 0.05;
 /** At most this many artists are expanded per search, to bound the time a search can take. */
 export const MAX_EXPANDED = 10000;
 
-/** A path's length: each hop's −ln(weight) plus HOP_DISTANCE per hop after FREE_HOPS. 0 for []. */
-export function pathLength(path: PathStep[]): number {
-  return path.reduce((d, step, i) => d + Math.log(1 / step.weight) + (i >= FREE_HOPS ? HOP_DISTANCE : 0), 0);
+/** How longer paths are weakened: the first `free` hops cost nothing extra, each hop after that × `factor`. */
+export interface Damping {
+  free: number;
+  factor: number;
+}
+export const DEFAULT_DAMPING: Damping = { free: FREE_HOPS, factor: HOP_DAMPING };
+
+/** A graph's damping (the viewer's, else the defaults), with the length a damped hop adds. */
+function dampingOf(graph: GraphAccess): Damping & { distance: number } {
+  const d = graph.damping ?? DEFAULT_DAMPING;
+  return { ...d, distance: d === DEFAULT_DAMPING ? HOP_DISTANCE : Math.log(1 / d.factor) };
+}
+
+/** A path's length: each hop's −ln(weight) plus −ln(factor) per hop after the free ones. 0 for []. */
+export function pathLength(path: PathStep[], damping: Damping = DEFAULT_DAMPING): number {
+  const extra = damping === DEFAULT_DAMPING ? HOP_DISTANCE : Math.log(1 / damping.factor);
+  return path.reduce((d, step, i) => d + Math.log(1 / step.weight) + (i >= damping.free ? extra : 0), 0);
 }
 
 /** A path's strength, 0..1: e^(−length), i.e. its weights multiplied × 0.9 per hop after FREE_HOPS. */
-export function pathStrength(path: PathStep[]): number {
-  return Math.exp(-pathLength(path));
+export function pathStrength(path: PathStep[], damping: Damping = DEFAULT_DAMPING): number {
+  return Math.exp(-pathLength(path, damping));
 }
 
 /** A min-heap of (length, node id). */
@@ -400,11 +432,12 @@ export class PathSearch {
       }
 
       const from = nodes.get(id)!;
+      const damping = dampingOf(graph);
       for (const neighbor of graph.neighbors(id)) {
         const { node } = neighbor;
         if (settled.has(node.id)) continue;
         const { edge, step } = hop(graph, from, neighbor);
-        const nd = d + edge + (hops.get(id)! + 1 > FREE_HOPS ? HOP_DISTANCE : 0);
+        const nd = d + edge + (hops.get(id)! + 1 > damping.free ? damping.distance : 0);
         if (nd > this.maxLength || nd >= (dist.get(node.id) ?? Infinity)) continue;
         dist.set(node.id, nd);
         hops.set(node.id, hops.get(id)! + 1);
@@ -422,9 +455,13 @@ export class PathSearch {
 function hop(graph: GraphAccess, from: SimNode, { node, relType, outgoing, count }: SimNeighbor): { edge: number; step: PathStep } {
   const atFrom = hubLength(graph, from, relType);
   const atTo = hubLength(graph, node, relType);
+  const { weights } = graph;
   const repeated = count !== undefined && count > 1 && relType in REPEATS;
-  const base = repeated ? repeatWeight(relType, count) : relWeight(relType);
-  const edge = (repeated ? Math.log(1 / base) : relDistance(relType)) + atFrom.length + atTo.length;
+  const plain = relWeight(relType, weights);
+  const base = repeated ? repeatWeight(relType, count, weights, graph.repeatMax) : plain;
+  // A type turned off (0) is infinitely long: never taken
+  const length = base <= 0 ? Infinity : repeated || weights ? Math.log(1 / base) : relDistance(relType);
+  const edge = length + atFrom.length + atTo.length;
   const hubs = [
     ...(atFrom.count ? [{ node: from, count: atFrom.count }] : []),
     ...(atTo.count ? [{ node, count: atTo.count }] : []),
@@ -437,6 +474,7 @@ function hop(graph: GraphAccess, from: SimNode, { node, relType, outgoing, count
       relType,
       weight: Math.exp(-edge),
       baseWeight: base,
+      ...(base !== plain ? { plainWeight: plain } : {}),
       ...(count !== undefined ? { count } : {}),
       ...(hubs.length ? { hubs } : {}),
       fromIsSource: outgoing,
@@ -479,8 +517,8 @@ class SearchSide {
  * end has to cover a hub's whole neighbourhood (will.i.am, Taylor Swift), so a weak
  * path to a small artist is found in a few hundred steps, whichever end is the hub.
  *
- * Costs depend on the total hop count (FREE_HOPS, MAX_HOPS), which neither side
- * knows alone: each side counts one free hop, and a meeting is costed exactly from
+ * Costs depend on the total hop count (the free hops, MAX_HOPS), which neither side
+ * knows alone: each side counts half the free hops (rounded up; one by default), and a meeting is costed exactly from
  * both halves' edge lengths and hops. MAX_EXPANDED is shared by the two sides;
  * `stats.capped` is set when it runs out. null when there's no path within
  * MAX_HOPS / `minStrength`.
@@ -499,14 +537,19 @@ export function connect(
   let best = maxLength;
   // The best meeting's path, taken when it's found (not rebuilt at the end)
   let bestPath: PathStep[] | null = null;
+  const damping = dampingOf(graph);
+  // Each side's free hops, and how much the two keys can overstate a path for it (all its hops on one side:
+  // that side charged for hops that are free overall)
+  const sideFree = Math.ceil(damping.free / 2);
+  const slack = (damping.free - sideFree) * damping.distance;
+  // Beyond the default's one hop of slack, a side's key can't rule a path out on its own
+  const pruneSlack = Math.max(0, damping.free - sideFree - 1) * damping.distance;
 
   let expanded = 0;
   while (fwd.heap.size > 0 || bwd.heap.size > 0) {
-    // No unexplored path is stronger than the best meeting. The two keys can overstate a
-    // path by one HOP_DISTANCE (all its hops on one side: that side charged for its
-    // second hop, which is free overall), so that much slack is allowed.
+    // No unexplored path is stronger than the best meeting, allowing for the keys' slack
     const bound = (fwd.heap.size === 0 ? 0 : fwd.heap.peek()) + (bwd.heap.size === 0 ? 0 : bwd.heap.peek());
-    if (bound - HOP_DISTANCE >= best) break;
+    if (bound - slack >= best) break;
     const [side, other] =
       bwd.heap.size === 0 || (fwd.heap.size > 0 && fwd.heap.size <= bwd.heap.size) ? [fwd, bwd] : [bwd, fwd];
     const [d, id] = side.heap.pop()!;
@@ -524,13 +567,13 @@ export function connect(
       const { edge, step } = hop(graph, node, neighbor);
       const e = side.edges.get(id)! + edge;
       const h = side.hops.get(id)! + 1;
-      const nd = e + Math.max(0, h - 1) * HOP_DISTANCE;
-      if (nd > maxLength) continue;
+      const nd = e + Math.max(0, h - sideFree) * damping.distance;
+      if (nd - pruneSlack > maxLength) continue;
       // A meeting: this hop joins the other side's path to `next`. Checked even when it
       // doesn't improve this side's key: with fewer hops it can still be the better join.
       if (other.dist.has(next)) {
         const hops = h + other.hops.get(next)!;
-        const total = e + other.edges.get(next)! + Math.max(0, hops - FREE_HOPS) * HOP_DISTANCE;
+        const total = e + other.edges.get(next)! + Math.max(0, hops - damping.free) * damping.distance;
         if (hops <= MAX_HOPS && total <= best) {
           best = total;
           // Taken now: later relaxations can re-point the nodes it went through.
@@ -615,8 +658,8 @@ export function scorePair(graph: GraphAccess, liked: ArtistRef, target: SimNode,
   if (!node) return { name: refName(liked), found: false, distance: null, score: 0, path: null };
   const path = connect(graph, node, target, minStrength);
   if (!path) return { name: node.name, found: true, node, distance: null, path: null, strength: 0, score: 0 };
-  const strength = pathStrength(path);
-  return { name: node.name, found: true, node, distance: path.length, path, strength, score: strengthScore(strength) };
+  const strength = pathStrength(path, graph.damping);
+  return { name: node.name, found: true, node, distance: path.length, path, strength, score: strengthScore(strength), ...(graph.damping ? { damping: graph.damping } : {}) };
 }
 
 /** The pairs a quick pass (`quick`) left without a path: they show 0 until a `closest` pass fills them in. */
@@ -742,8 +785,8 @@ export async function scoreArtistsAgainstList(
         const search = searches[j];
         if (!search) return { name: refName(liked), found: false, distance: null, score: 0, path: null };
         const path = search.found.get(node.id) ?? null;
-        const strength = path ? pathStrength(path) : 0;
-        return { name: refName(liked), found: true, distance: path?.length ?? null, path, strength, score: strengthScore(strength) };
+        const strength = path ? pathStrength(path, graph.damping) : 0;
+        return { name: refName(liked), found: true, distance: path?.length ?? null, path, strength, score: strengthScore(strength), ...(graph.damping ? { damping: graph.damping } : {}) };
       });
       ready.push({ i, score: aggregateScore(pairs), pairs });
     }

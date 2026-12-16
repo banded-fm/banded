@@ -505,7 +505,7 @@ describe("repeats (song credits, shows)", () => {
     expect(repeatWeight("opened_for", 1)).toBe(0.8);
     expect(repeatWeight("opened_for", 2)).toBe(0.9);
     expect(repeatWeight("opened_for", 400)).toBe(0.9);
-    expect("repeated" in REPEATS.opened_for!).toBe(true);
+    expect(REPEATS.opened_for!.closeGap).toBeUndefined();
   });
 
   it("leaves memberships alone", () => {

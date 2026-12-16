@@ -3,6 +3,8 @@ import { PHONE, useMediaQuery } from "../components/useMediaQuery";
 import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { ScoreSettingsDialog } from "../components/ScoreSettingsDialog";
+import { isDefault, loadScoreSettings, saveScoreSettings, settingsDamping, settingsKey, settingsRepeatMax, settingsWeights, type ScoreSettings } from "./scoreSettings";
 import { mergePairs, MIN_STRENGTH, resolveArtist, scoreLikedArtists, type PairScore, type SimilarityResult } from "./similarity";
 import { panelStyles, PathSteps, scoreColor, scoreFormula } from "../components/ConnectionPath";
 import { buildTieredGraphAccess } from "./tieredGraphAccess";
@@ -92,6 +94,17 @@ export function SimilarityPage() {
   // Leaving the page stops a run that's still scoring
   useEffect(() => () => void ++runRef.current, []);
 
+  // The scoring settings (shared with Upcoming). Closing them with a change rescores what's shown.
+  const [settings, setSettings] = useState<ScoreSettings>(loadScoreSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsAtOpen = useRef("");
+  const openSettings = () => { settingsAtOpen.current = settingsKey(settings); setSettingsOpen(true); };
+  const changeSettings = (next: ScoreSettings) => { setSettings(next); saveScoreSettings(next); };
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    if (result && settingsKey(settings) !== settingsAtOpen.current) void handleCompare();
+  };
+
   const handleCompare = async () => {
     if (!target.trim() || artists.length === 0) return;
     const run = ++runRef.current;
@@ -110,7 +123,7 @@ export function SimilarityPage() {
       const targetArtist = inputArtist(target, targetPick);
       await tiered.prepareArtists([targetArtist]);
       if (stopped()) return;
-      const graph = tiered.build();
+      const graph = { ...tiered.build(), weights: settingsWeights(settings), repeatMax: settingsRepeatMax(settings), damping: settingsDamping(settings) };
       const targetNode = resolveArtist(graph, targetArtist);
       if (!targetNode) {
         setResult({
@@ -161,6 +174,8 @@ export function SimilarityPage() {
 
   return (
     <div style={styles.page}>
+      <ScoreSettingsDialog open={settingsOpen} onClose={closeSettings} settings={settings} onChange={changeSettings}
+        note={result ? "Closing this rescores the artist with your changes." : "Used the next time you see a score."} />
       <div className="page-container split" style={styles.container}>
         {/* The title on the left (the line under it); the fields and results in a ruled column on the right */}
         <div className="split-left" style={styles.header}>
@@ -238,6 +253,9 @@ export function SimilarityPage() {
             style={styles.searchBtn}
           >
             {loading || waiting.length > 0 ? <><span>Scoring…</span><span className="spinner spinner-light" aria-hidden="true" /></> : "See score"}
+          </button>
+          <button type="button" className="score-settings-link" onClick={openSettings} aria-haspopup="dialog" style={settingsLinkStyle}>
+            Scoring settings{isDefault(settings) ? "" : " (changed)"}
           </button>
         </div>
 
@@ -459,3 +477,7 @@ const styles: Record<string, React.CSSProperties> = {
   pairDetail: { fontSize: "13px", fontWeight: 400, color: "#6B4A50", display: "flex", flexDirection: "column", gap: "4px" },
   pairDistance: { color: "#6B4A50" },
 };
+
+/** The "Scoring settings" link under the main button: close under it (the form's 36px gap taken back, all but 4px; its 44px tap
+ * height keeps the text 12px further), and the space below its text taken back too. */
+const settingsLinkStyle: React.CSSProperties = { alignSelf: "flex-start", margin: "-32px 0 -12px", minHeight: "44px", padding: 0, border: "none", background: "transparent", color: "#7A1631", fontSize: "15px", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: "3px", cursor: "pointer" };
