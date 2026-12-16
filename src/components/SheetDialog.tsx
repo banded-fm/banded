@@ -10,6 +10,8 @@ interface Props {
   id: string;
   /** Element the dialog's contents can reach (a text box for copying needs to be inside a modal dialog). */
   dialogRef?: React.RefObject<HTMLDialogElement>;
+  /** The card's width on wide screens (default 600px). */
+  width?: number;
   children: React.ReactNode;
 }
 
@@ -18,7 +20,7 @@ interface Props {
  * screens, a bottom sheet on phones (index.css .sheet-dialog) that rises in and slides away. Escape, × and a click
  * on the backdrop close it.
  */
-export function SheetDialog({ open, onClose, title, id, dialogRef, children }: Props) {
+export function SheetDialog({ open, onClose, title, id, dialogRef, width = 600, children }: Props) {
   const ownRef = useRef<HTMLDialogElement>(null);
   const ref = dialogRef ?? ownRef;
 
@@ -44,7 +46,7 @@ export function SheetDialog({ open, onClose, title, id, dialogRef, children }: P
       onClose={onClose}
       // A click on the backdrop lands on the dialog element itself
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={styles.dialog}
+      style={{ ...styles.dialog, width: `min(${width}px, calc(100vw - 2rem))` }}
     >
       <div style={styles.body}>
         <button type="button" onClick={onClose} style={styles.close} aria-label="Close" title="Close">×</button>

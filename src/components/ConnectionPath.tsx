@@ -3,7 +3,7 @@
  * the strongest path hop by hop (with each hop's weight and why), and the
  * product that makes its score. Both panels use Explore's .info-panel look.
  */
-import { FREE_HOPS, HOP_DAMPING, REL_WEIGHTS, type PairScore, type PathStep } from "../pages/similarity";
+import { DEFAULT_DAMPING, REL_WEIGHTS, type PairScore, type PathStep } from "../pages/similarity";
 import { relationSentence } from "../graph/relationships";
 
 export function scoreColor(score: number): string {
@@ -18,8 +18,9 @@ export function scoreFormula(pair: PairScore, minStrength: number): string {
   const path = pair.path;
   if (path == null) return "0";
   if (path.length === 0) return "Same artist: 100.";
-  const extra = Math.max(0, path.length - FREE_HOPS);
-  const damping = extra === 0 ? "" : ` × ${HOP_DAMPING}${extra === 1 ? "" : superscript(extra)}`;
+  const { free, factor } = pair.damping ?? DEFAULT_DAMPING;
+  const extra = Math.max(0, path.length - free);
+  const damping = extra === 0 || factor === 1 ? "" : ` × ${factor}${extra === 1 ? "" : superscript(extra)}`;
   const weights = path.map((s) => s.weight.toFixed(2)).join(" × ");
   const strength = pair.strength ?? 0;
   // Two decimals would read 0.00 for the weakest paths
@@ -38,7 +39,7 @@ export function stepNotes(step: PathStep): string[] {
   if (step.count !== undefined) {
     const unit = step.relType === "opened_for" ? "show" : "song";
     const times = `${step.count} ${unit}${step.count === 1 ? "" : "s"}`;
-    const plain = REL_WEIGHTS[step.relType];
+    const plain = step.plainWeight ?? REL_WEIGHTS[step.relType];
     notes.push(plain !== undefined && base > plain ? `${times}: ${plain.toFixed(2)} → ${base.toFixed(2)}` : times);
   }
   if (step.hubs) {

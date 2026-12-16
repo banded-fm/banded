@@ -167,7 +167,7 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
           never damped. Counts come from graphDb.getRelDegree (one GROUP BY over those
           edge types the first time it's asked); an artist fetched from Postgres or
           MusicBrainz is counted from the links that came with it
-        → Repeats (REPEATS, from edges.count): REL_WEIGHTS is a one-time tie. Each extra
+        → Repeats (REPEATS, from edges.count): REL_WEIGHTS is a one-time tie, REPEATS max the top. Each extra
           song credit closes 20% of the gap to 1.0 (collaborated_with 0.8 -> 0.97 at 10
           songs); producing climbs slower to a 0.75 ceiling, below every other
           relationship (0.30 once, 0.61 an album, 0.71 two); opened_for is 0.8 once and
@@ -196,7 +196,24 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
         → Overall = best pair + a diminishing bonus for every other pair scoring >= 60
           (2nd adds 25% of its score, 3rd 12.5%, ...), capped at 100: more good matches
           lift it, weak ones never lower it (BONUS_THRESHOLD / BONUS_SHARE)
-        → Fully client-side; no backend. Weights are placeholders, tunable in similarity.ts
+        → Scoring settings (components/ScoreSettingsDialog.tsx, pages/scoreSettings.ts; the "Scoring settings" link
+          under See score / Find concerts): per type (SCORE_TYPES) on/off, a weight slider (0.05-1; a short line marks the default) and a text box
+          for typing it (clamped when left); a type off is greyed (all but its checkbox), both showing 0. Types that repeat (REPEATS:
+          collaborated_with, produced_for, opened_for) get a range instead, two thumbs and two boxes: the bottom is a
+          one-time tie, the top REPEATS max (GraphAccess.repeatMax): opening twice or more is the top, collaborating
+          and producing climb from the bottom towards it with each song (closeGap; never quite reaching it). Under
+          each thumb: "Once" / "Often", "1" / "2+" (placeEndLabels: centred on it, inside the track, pushed apart
+          rather than overlapping). Damping factor and free steps each have a checkbox too
+          (DampingSetting on / freeOn, settingsDamping): damping off is a factor of 1.00 and turns free steps off;
+          free steps off is 0. Rows are a grid (.score-setting): label | slider | boxes; phones: label and boxes on
+          top, the slider across the whole width under them. A Damping section sets the
+          hop damping (GraphAccess.damping: free steps 0-MAX_HOPS, default FREE_HOPS 2; factor 0.5-1, default
+          HOP_DAMPING 0.9; connect gives each side half the free hops, rounded up, with matching slack). Defaults
+          REL_WEIGHTS, in localStorage `scoreSettings` (shared by Connection and Upcoming; removed when back to the
+          defaults). Passed to the scorer as GraphAccess.weights (settingsWeights: 0 = off, never taken); repeats
+          raise the viewer's weight (REPEATS). Closing with a change rescores what's shown; Upcoming caches scores
+          per liked list and settingsKey
+        → Fully client-side; no backend. Default weights are placeholders, tunable in similarity.ts
         → Tapping a breakdown card opens a panel for that pair, styled like Explore's node
           panel (on wide screens the row opens in place, growing open beneath it; a bottom sheet on phones): the pair's
           score, the strongest path as sentences read along each edge's direction
@@ -323,6 +340,7 @@ src/
 │   ├── similarity.ts     — Pure scoring logic (GraphAccess interface, testable without sql.js).
 │   │                       REL_WEIGHTS per relationship type (placeholders), album-credit weighting,
 │   │                       per-pair + aggregate scoring, scoreArtistAgainstList helper. Uses ALL relationships.
+│   ├── scoreSettings.ts  — The scoring settings: which relationship types count and their weights (localStorage `scoreSettings`).
 │   ├── concerts.ts       — Pure concert-ranking logic: flatten Pollstar events, score headline artist
 │   │                       via similarity.ts, sort by score then date. Memoizes per-artist scores.
 │   ├── graphAccess.ts    — Shared builder for a graphDb-backed GraphAccess (core/Tier-1).
@@ -347,6 +365,7 @@ src/
 │   ├── SearchBar.tsx     — Search input, expand, reset. Responsive layout.
 │   ├── SelectMenu.tsx    — A styled pick-one menu (the Map's "Go to a city"): keyboard and type-ahead; a native select on touch screens.
 │   ├── SheetDialog.tsx   — A modal card with a × (Play's share and help dialogs): a bottom sheet on phones (.sheet-dialog), rising in and sliding away.
+│   ├── ScoreSettingsDialog.tsx — Connection's and Upcoming's scoring settings: a checkbox and weight slider per type, Reset to defaults.
 │   ├── PlayHelp.tsx      — Play's How to play: picking a step and the list's order, distance colours, the hint, custom games.
 │   ├── SheetScrim.tsx    — Phones: the dim layer behind every bottom sheet (artist, connection, concert, scene panels and the legend); a tap closes the sheet. Sheets rise in and the scrim fades in (index.css), and slide away when closed.
 │   ├── useMediaQuery.ts  — useMediaQuery / PHONE: whether the phone layout applies, kept up to date.

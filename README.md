@@ -51,6 +51,8 @@ The breakdown fills in one artist at a time: each row appears as soon as that ar
 
 Tap an artist in the breakdown to see how it connects to the one you're comparing: the strongest chain of relationships between them, each link's weight, and how they multiply into the score.
 
+**Scoring settings** (under the main button, on Connection and Upcoming) turn each kind of connection on or off and set its weight (a range for collaborating, producing and opening: once at the bottom, repeated at the top), and set the damping: how many steps of a path are free, and how much each step after them weakens it (a card on wide screens, a bottom sheet on phones). They're kept in this browser and shared by both pages; closing them after a change rescores what's shown. Reset to defaults puts the usual weights back.
+
 ## Upcoming
 
 Find upcoming concerts in any city, ranked by how well each headliner fits the artists you like. Enter a city (a dropdown suggests Pollstar's cities as you type, e.g. "Berlin, Germany" or "Berlin, MD"), the dates you're interested in (today through the next 7 days unless you pick others, up to 4 years ahead) and a list of artists: the app finds the city on Pollstar and loads its shows in those dates 100 at a time, soonest first (up to the first 1,000; Pollstar is rate limited). Concerts appear as soon as each page arrives and move into place as their headliners are scored. While it runs, the button turns into a progress bar and **Stop** ends the search with what it has so far. Each concert lists its support acts ("Support from: ..."), and tapping one opens a panel showing how its headliner connects to each artist you like, like the Similarity page's breakdown.
