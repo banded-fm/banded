@@ -145,6 +145,9 @@ Game mode (Six Degrees of Music):
                   saved with the game); a step picked from a hinted list shares as ❓ then its square
     Give up      → "Give up and reveal": "You gave up!" where a win's result goes, a Share button
     Win          → the last step is the end artist (by ID): the list gives way to the result
+    How to play  → the ? button (start screen: just above Start game, at the end of Par's line on phones; in the game: beside the title, centred on it) opens
+                  components/PlayHelp.tsx: picking an artist and the list's order, the distance colours and squares,
+                  the hint, custom games. A card on wide screens, a bottom sheet on phones (SheetDialog, as Share)
     Game over    → after a win or giving up, "Banded's path" (the par path, or the shortest for a custom
                   game) shows below Share result. The share dialog is a bottom sheet on phones; Copy has a copy icon
 
@@ -343,6 +346,8 @@ src/
 │   │                       Inline tabs on desktop; hamburger menu below 640px.
 │   ├── SearchBar.tsx     — Search input, expand, reset. Responsive layout.
 │   ├── SelectMenu.tsx    — A styled pick-one menu (the Map's "Go to a city"): keyboard and type-ahead; a native select on touch screens.
+│   ├── SheetDialog.tsx   — A modal card with a × (Play's share and help dialogs): a bottom sheet on phones (.sheet-dialog), rising in and sliding away.
+│   ├── PlayHelp.tsx      — Play's How to play: picking a step and the list's order, distance colours, the hint, custom games.
 │   ├── SheetScrim.tsx    — Phones: the dim layer behind every bottom sheet (artist, connection, concert, scene panels and the legend); a tap closes the sheet. Sheets rise in and the scrim fades in (index.css), and slide away when closed.
 │   ├── useMediaQuery.ts  — useMediaQuery / PHONE: whether the phone layout applies, kept up to date.
 │   ├── useLingering.ts   — Keeps a closed bottom sheet on screen for its slide-away (SHEET_CLOSE_MS); phones only unless asked (Play's custom game sheet and its in-place form).

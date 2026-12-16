@@ -261,11 +261,14 @@ input[type="checkbox"] { accent-color: var(--maroon); }
   cursor: default;
 }
 
-/* Play: the share dialog's backdrop */
-.share-dialog::backdrop { background: rgba(46, 10, 20, 0.6); }
+/* Play's help button on the start screen: by Par on phones, above Start game on wide screens */
+.play-start-help-phone { display: none; }
+
+/* Play: the dialogs' backdrop */
+.sheet-dialog::backdrop { background: rgba(46, 10, 20, 0.6); }
 
 /* Play: the share button at the right of the Start/End card */
-.share-btn:hover:not(:disabled) { color: var(--paper) !important; background: var(--deep) !important; }
+.share-btn:hover:not(:disabled), .help-btn:hover { color: var(--paper) !important; background: var(--deep) !important; }
 .move-item:hover { color: var(--maroon) !important; }
 /* Connections line up with the edge above them; a hint's colour bar adds its own small inset */
 .moves-list > .move-item:not(.move-hinted) { border-left-width: 0 !important; padding-left: 0 !important; }
@@ -307,7 +310,10 @@ input[type="checkbox"] { accent-color: var(--maroon); }
   .play-start-title { font-size: 60px !important; line-height: 0.88 !important; letter-spacing: -0.065em !important; color: var(--maroon) !important; }
   .play-start-ends { margin-top: 20px !important; flex: none !important; }
   .play-start-line { width: 100% !important; height: 40px !important; margin-top: 12px !important; }
-  .play-start-par { font-size: 32px !important; margin-top: 24px !important; }
+  .play-start-par { font-size: 32px !important; }
+  .play-start-par-row { margin-top: 24px !important; }
+  .play-start-help-wide { display: none !important; }
+  .play-start-help-phone { display: block !important; }
   .play-start-row { flex-direction: column !important; align-items: stretch !important; gap: 0 !important; flex: 1 0 auto; }
   /* Start game right under Par; Today's / Random / Custom at the bottom of the screen, above the footer (when there's room) */
   .play-start-actions { flex: 1 0 auto !important; margin-top: 28px; gap: 12px !important; }
@@ -742,21 +748,21 @@ input[type="checkbox"] { accent-color: var(--maroon); }
   .row-expand, .row-expand.row-collapsing { animation: none; }
 }
 
-/* Play's share dialog on phones: a bottom sheet like the others (the 8px band on top, rising in, sliding away:
-   ShareDialog adds .sheet-closing), not a floating card */
+/* Play's dialogs (share, how to play) on phones: a bottom sheet like the others (the 8px band on top, rising in, sliding away:
+   SheetDialog adds .sheet-closing), not a floating card */
 @media (max-width: 640px) {
-  .share-dialog {
+  .sheet-dialog {
     margin: auto 0 0 !important; width: 100% !important; max-width: 100% !important;
     border: none !important; border-top: 8px solid var(--deep) !important; box-shadow: none !important;
-    max-height: 85dvh; overflow-y: auto !important;
+    max-height: 85dvh !important; overflow-y: auto !important;
     animation: sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .share-dialog > div { padding: 20px 16px max(24px, env(safe-area-inset-bottom)) !important; }
-  .share-dialog::backdrop { animation: scrim-in 0.25s ease-out; }
-  .share-dialog.sheet-closing::backdrop { animation: scrim-out 0.24s ease-in forwards; }
+  .sheet-dialog > div { padding: 20px 16px max(24px, env(safe-area-inset-bottom)) !important; }
+  .sheet-dialog::backdrop { animation: scrim-in 0.25s ease-out; }
+  .sheet-dialog.sheet-closing::backdrop { animation: scrim-out 0.24s ease-in forwards; }
 }
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) {
-  .share-dialog, .share-dialog::backdrop { animation: none !important; }
+  .sheet-dialog, .sheet-dialog::backdrop { animation: none !important; }
 }
 
 /* Text for wide screens or phones only (the home page's descriptions) */

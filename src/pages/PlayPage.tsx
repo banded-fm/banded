@@ -7,7 +7,7 @@ import { SwissLine } from "../components/SwissLine";
 import { useSearchParams } from "react-router-dom";
 import { GAME_ARTISTS, type GameArtist } from "../game/artists";
 import { getDb, isDbLoaded, findNodeByName, bfsShortestPath, findNodeById, distancesFromAsync } from "../db/graphDb";
-import { AWAY_DEPTH, awayLabel } from "../game/distance";
+import { AWAY_COLOURS, AWAY_DEPTH, awayLabel } from "../game/distance";
 import { walkGame, walkKey, type Walk } from "../game/walk";
 import { dailyPuzzle, findPuzzle, localDate, randomPuzzle, type Puzzle, puzzleNumber } from "../game/puzzles";
 import { clearGame, loadDailyGame, loadGame, saveGame, type StoredGame } from "../game/savedGame";
@@ -17,6 +17,7 @@ import { debugLog } from "../debug/DebugLog";
 import { parVerdict } from "../game/result";
 import { shareText } from "../game/shareText";
 import { ShareDialog } from "../components/ShareDialog";
+import { PlayHelp } from "../components/PlayHelp";
 import { ShareIcon } from "../components/ShareIcon";
 
 /**
@@ -248,9 +249,6 @@ function formatRelType(relType: string, nodeType: string, outgoing: boolean): st
   }
 }
 
-/** How far from the end, as in the shared squares (green, yellow, orange, red), in Direction B's mark hues: teal
- * the end, ochre 1 away, orange 2 away, maroon 3 or more. */
-const AWAY_COLOURS = ["#1F7A74", "#B87A0A", "#D4561A", "#7A1631"];
 function awayChip(d: number): React.CSSProperties {
   const c = AWAY_COLOURS[Math.min(d, 3)]!;
   return { display: "inline-flex", alignItems: "center", height: "36px", padding: "0 14px", border: `2px solid ${c}`, fontSize: "15px", letterSpacing: "-0.01em", color: c, whiteSpace: "nowrap" };
@@ -273,6 +271,7 @@ export function PlayPage() {
   const [customError, setCustomError] = useState<string | null>(null);
   const [customLoading, setCustomLoading] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   // Play opens on a start screen (the design's Play-Start): the two artists large and a Start game button, the
   // connections hidden until then. The game itself loads behind it. A game already under way skips it.
   const [started, setStarted] = useState(() => state.guesses.length > 0 || state.revealed);
@@ -730,6 +729,9 @@ export function PlayPage() {
     ro.observe(actions);   // the custom game opening below the buttons
     return () => ro.disconnect();
   }, [showStart, state.startArtist?.name, state.endArtist?.name, state.daily]);
+  const helpButton = (
+    <button type="button" className="help-btn" onClick={() => setHelpOpen(true)} style={styles.helpBtn} aria-haspopup="dialog" aria-label="How to play" title="How to play">?</button>
+  );
   const startScreen = (
     <div ref={startPageRef} className="page-container play-start" style={styles.startPage}>
       <div style={styles.startMain}>
@@ -752,11 +754,17 @@ export function PlayPage() {
           {state.endArtist
             ? <span className="start-name vt-play-end" style={styles.startName}>{state.endArtist.name}</span>
             : <span className="skeleton" style={styles.startSkeleton} aria-label="Picking the end…" />}
-          {state.par != null
-            ? <span className="play-start-par vt-play-par" style={styles.startPar}>Par {state.par}</span>
-            : <span className="skeleton skeleton-par" style={{ marginTop: "20px" }} aria-hidden="true" />}
+          {/* Phones: the help button at the end of Par's line, just above Start game */}
+          <div className="play-start-par-row" style={styles.startParRow}>
+            {state.par != null
+              ? <span className="play-start-par vt-play-par" style={styles.startPar}>Par {state.par}</span>
+              : <span className="skeleton skeleton-par" aria-hidden="true" />}
+            <span className="play-start-help-phone">{helpButton}</span>
+          </div>
         </div>
       <div ref={startActionsRef} className="play-start-actions" style={styles.startActions}>
+        {/* Wide screens: the help button just above Start game's top right */}
+        <div className="play-start-help-wide" style={styles.startHelp}>{helpButton}</div>
         <button type="button" className="start-game-btn" onClick={startGame} disabled={state.status !== "playing"} style={styles.startGameBtn}>
           {state.status === "playing" ? "Start game" : "Loading the puzzle…"}
         </button>
@@ -782,7 +790,10 @@ export function PlayPage() {
         <div className="play-left" style={styles.left}>
         <div className="play-head" style={styles.header}>
           {state.daily && <div className="eyebrow">Daily puzzle #{puzzleNumber(state.daily)} · {dailyLabel}</div>}
-          <h1 className="page-title play-title" style={styles.title}>Six degrees of music{puzzleNo}</h1>
+          <div className="play-title-row" style={styles.titleRow}>
+            <h1 className="page-title play-title" style={styles.title}>Six degrees of music{puzzleNo}</h1>
+            {helpButton}
+          </div>
           <p style={styles.subtitle}>
             Connect these two {state.startArtist?.type === "group" ? "groups" : "artists"} in as few steps as you can.
           </p>
@@ -1016,6 +1027,7 @@ export function PlayPage() {
             {customFields}
           </div>
       </>}
+      <PlayHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ShareDialog open={shareOpen} onClose={() => setShareOpen(false)} title={shareTitle} summary={shareSummary} text={share} />
     </div>
   );
@@ -1125,7 +1137,7 @@ const styles: Record<string, React.CSSProperties> = {
   startSkeleton: { display: "block", width: "min(480px, 70%)", height: "72px", marginTop: "8px" },
   startLine: { width: "min(560px, 100%)", marginTop: "28px" },
   startEndLabel: { marginTop: "12px" },
-  startPar: { marginTop: "20px", fontSize: "40px", lineHeight: 1, letterSpacing: "-0.04em", color: "#7A1631" },
+  startPar: { fontSize: "40px", lineHeight: 1, letterSpacing: "-0.04em", color: "#7A1631" },
   startActions: { flex: "0 0 406px", display: "flex", flexDirection: "column", gap: "16px" },
   startGameBtn: { height: "48px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 20px", border: "none", background: "#7A1631", color: "#F3ECE1", fontWeight: 500, fontSize: "15px", cursor: "pointer", textAlign: "center" },
   // Two buttons share a row; with a third (Today's puzzle, on another puzzle) it takes a row of its own above them
@@ -1180,6 +1192,12 @@ const styles: Record<string, React.CSSProperties> = {
   outlineBtn: { height: "48px", padding: "0 28px", border: "2px solid #2E0A14", background: "transparent", color: "#2E0A14", fontWeight: 500, cursor: "pointer", fontSize: "15px" },
   outlineBtnOn: { background: "#2E0A14", color: "#F3ECE1" },
   away: { color: "#7A1631" },
+  startParRow: { marginTop: "20px", alignSelf: "stretch", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px" },
+  startHelp: { display: "flex", justifyContent: "flex-end" },
+  // The help button centred on the title's height (between its two lines when it wraps)
+  titleRow: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px" },
+  // A square like the share button, by the title
+  helpBtn: { flex: "none", width: "44px", height: "44px", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, border: "2px solid #2E0A14", background: "transparent", color: "#2E0A14", cursor: "pointer", fontSize: "22px", fontWeight: 500 },
   shareBtn: { width: "40px", height: "40px", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, border: "2px solid #2E0A14", background: "transparent", color: "#2E0A14", cursor: "pointer" },
   resultButtons: { display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "12px" },
   shareResultBtn: { height: "48px", padding: "0 28px", border: "none", background: "#7A1631", color: "#F3ECE1", fontWeight: 500, cursor: "pointer", fontSize: "15px" },
