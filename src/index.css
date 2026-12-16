@@ -722,7 +722,11 @@ input[type="checkbox"] { accent-color: var(--maroon); }
 @media (max-width: 640px) {
   .has-sheet-x { overflow: visible !important; display: flex !important; flex-direction: column !important; }
   .has-sheet-x > .sheet-scroll { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .custom-sheet > .sheet-scroll { display: flex; }
+  /* Sheets laid out as a column with a gap keep it inside their scroller (Connection's and Upcoming's panels rely on
+     it: their header's negative margin assumes the gap) */
+  .custom-sheet > .sheet-scroll, #connection-panel > .sheet-scroll, #concert-panel > .sheet-scroll {
+    display: flex; flex-direction: column; gap: inherit;
+  }
   .sheet-x-inline { display: none !important; }
   .sheet-x {
     display: flex; align-items: center; justify-content: center;
