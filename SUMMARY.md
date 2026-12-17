@@ -203,7 +203,8 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
           collaborated_with, produced_for, opened_for) get a range instead, two thumbs and two boxes (REL_RANGES;
           GraphAccess.weights holds the bottoms, rangeTop the tops; localStorage `scoreSettings.v2`, the v1 ranges
           meant once / often). Under each thumb: "Once" / "Often", "1" / "2+" (placeEndLabels: centred on it, inside the track, pushed apart
-          rather than overlapping). Damping factor and free steps each have a checkbox too
+          rather than overlapping). Thumbs closer than a thumb's width get an overlay that takes the drag and gives
+          it to the thumb the first move points to (right: the top, left: the bottom). Damping factor and free steps each have a checkbox too
           (DampingSetting on / freeOn, settingsDamping): damping off is a factor of 1.00 and turns free steps off;
           free steps off is 0. Rows are a grid (.score-setting): label | slider | boxes; phones: label and boxes on
           top, the slider across the whole width under them. A Damping section sets the

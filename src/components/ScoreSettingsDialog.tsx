@@ -215,10 +215,50 @@ function RangeSlider({ label, lo, hi, presetLo, presetHi, ends, disabled, onChan
   const fit = (n: number) => Number(Math.min(1, Math.max(MIN_WEIGHT, Math.round(n * 100) / 100)).toFixed(2));
   // Two thumbs on one spot: the bottom one on top when they're at the top end, so it can still be moved down
   const loOnTop = lo > 0.5;
+  // Thumbs overlapping (closer than a thumb's width): an overlay over both takes the drag, and the first move
+  // decides which thumb it is: right the top, left the bottom (else only the thumb on top could move)
+  const track = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const overlap = width > 0 && (hi - lo) * (width - 18) < 18;
+  const drag = useRef<{ x: number; side: "lo" | "hi" | null } | null>(null);
+  // While a drag it started is on, the overlay stays (across the whole track), even once the thumbs have parted:
+  // unmounting it would drop the drag half way
+  const [dragging, setDragging] = useState(false);
+  const valueAt = (clientX: number) => {
+    const r = track.current!.getBoundingClientRect();
+    return fit((clientX - r.left - 9) / (r.width - 18));
+  };
+  const onDown = (e: React.PointerEvent) => {
+    if (disabled) return;
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
+    drag.current = { x: e.clientX, side: null };
+    setDragging(true);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.side) {
+      if (Math.abs(e.clientX - d.x) < 3) return;
+      d.side = e.clientX > d.x ? "hi" : "lo";
+    }
+    const v = valueAt(e.clientX);
+    if (d.side === "hi") onChange(lo, Math.max(v, lo));
+    else onChange(Math.min(v, hi), hi);
+  };
+  const onUp = () => { drag.current = null; setDragging(false); };
   return (
     <>
       <div className="score-setting-slider">
-        <div className="score-range" style={styles.track}>
+        <div ref={track} className="score-range" style={styles.track}>
           {/* The track itself, filled between the thumbs: under both inputs (theirs are transparent) */}
           <span className="score-bar" style={{ ...styles.bar, ["--lo" as string]: along(lo, 0, 1), ["--hi" as string]: along(hi, 0, 1) }} aria-hidden="true" />
           {[presetLo, presetHi].map((p, i) => (
@@ -232,6 +272,14 @@ function RangeSlider({ label, lo, hi, presetLo, presetHi, ends, disabled, onChan
             onChange={(e) => onChange(lo, Math.max(fit(Number(e.target.value)), lo))}
             aria-label={`${label}: ${ends[1].toLowerCase()}`} aria-valuetext={`${hi.toFixed(2)}, default ${presetHi.toFixed(2)}`}
             className="score-slider" style={{ ...styles.rangeInput, zIndex: loOnTop ? 1 : 2 }} />
+          {(overlap || dragging) && !disabled && (
+            <span className="score-range-grab" aria-hidden="true"
+              onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+              onLostPointerCapture={onUp}
+              style={{ ...styles.grab, ...(dragging
+                ? { left: 0, width: "100%" }
+                : { left: `calc(${along(lo, 0, 1)} - 9px)`, width: `${(hi - lo) * (width - 18) + 18}px` }) }} />
+          )}
         </div>
         <EndLabels ends={ends} lo={lo} hi={hi} />
       </div>
@@ -318,6 +366,8 @@ const styles: Record<string, React.CSSProperties> = {
   mark: { position: "absolute", top: "50%", width: "2px", height: "16px", marginTop: "-8px", background: "#2E0A14", pointerEvents: "none" },
   input: { position: "absolute", left: 0, top: 0, width: "100%", height: "44px", margin: 0 },
   // The two thumbs' inputs, one over the other (index.css: only their thumbs take the pointer)
+  // Over two overlapping thumbs: takes the drag, then hands it to the thumb the first move points to
+  grab: { position: "absolute", top: 0, height: "44px", zIndex: 3, cursor: "ew-resize", touchAction: "none" },
   rangeInput: { position: "absolute", left: 0, top: 0, width: "100%", height: "44px", margin: 0 },
   ends: { position: "relative", height: "16px", marginTop: "-8px", fontSize: "12px", fontWeight: 400, color: "#6B4A50" },
   end: { position: "absolute", top: 0, whiteSpace: "nowrap", lineHeight: "16px" },
