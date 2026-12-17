@@ -500,15 +500,18 @@ describe("ranges: repeats and busy artists", () => {
     expect(REL_RANGES.produced_for).toEqual([0.1, 0.4]);
   });
 
-  it("lifts a busy artist's frequent collaborator back towards the top, never past it", () => {
+  it("lifts a busy artist's regulars only their share of the way (typical / links)", () => {
     // Jello Biafra: 50 collaborators (14 typical) -> 0.3 + 0.6 x 0.8 x 0.28 = 0.43 for one song
     const biafra = 0.3 + 0.6 * 0.8 * 0.28;
     expect(w("collaborated_with", 1, 50)).toBeCloseTo(biafra);
-    expect(w("collaborated_with", 2, 50)).toBeCloseTo(0.9 - (0.9 - biafra) * 0.8);
-    expect(w("collaborated_with", 5, 50)).toBeCloseTo(0.9 - (0.9 - biafra) * 0.8 ** 4);
-    expect(w("collaborated_with", 500, 50)).toBeLessThanOrEqual(0.9);
+    expect(w("collaborated_with", 2, 50)).toBeCloseTo(biafra + (0.9 - biafra) * 0.2 * 0.28);
+    expect(w("collaborated_with", 5, 50)).toBeCloseTo(biafra + (0.9 - biafra) * (1 - 0.8 ** 4) * 0.28);
+    // However many songs, no more than 28% of the way from the start to the top
+    expect(w("collaborated_with", 500, 50)).toBeCloseTo(biafra + (0.9 - biafra) * 0.28);
+    // Ben Lanz: 18 songs with Taylor Swift (185 collaborators)
+    expect(w("collaborated_with", 18, 185)).toBeCloseTo(0.378, 2);
     // Producing climbs slower (10% of the gap a song)
-    expect(w("produced_for", 2, 60)).toBeCloseTo(0.4 - (0.4 - 0.124) * 0.9);
+    expect(w("produced_for", 2, 60)).toBeCloseTo(0.124 + (0.4 - 0.124) * 0.1 * 0.1);
   });
 
   it("takes a long partnership to get near the top", () => {

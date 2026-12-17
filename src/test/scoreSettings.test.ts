@@ -88,8 +88,8 @@ describe("the scorer with settings", () => {
     // Collaborating: the top, down towards the bottom for a busy artist, back up with songs
     expect(w("collaborated_with", 1, undefined, 0.5, 0.7)).toBeCloseTo(0.66);   // ONE_OFF (0.8) of the way up
     expect(w("collaborated_with", 1, 28, 0.5, 0.7)).toBeCloseTo(0.58);   // 14/28: half that
-    expect(w("collaborated_with", 2, 28, 0.5, 0.7)).toBeCloseTo(0.7 - 0.12 * 0.8);
-    expect(w("collaborated_with", 50, 28, 0.5, 0.7)).toBeCloseTo(0.7);
+    expect(w("collaborated_with", 2, 28, 0.5, 0.7)).toBeCloseTo(0.58 + 0.12 * 0.2 * 0.5);   // half the climb
+    expect(w("collaborated_with", 50, 28, 0.5, 0.7)).toBeCloseTo(0.64);
     // A top under the bottom counts as the bottom
     expect(w("produced_for", 12, 60, 0.9, 0.5)).toBe(0.9);
   });

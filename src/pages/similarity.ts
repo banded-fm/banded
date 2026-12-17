@@ -166,7 +166,9 @@ export function relDistance(relType: string): number {
  *    bottom + (top − bottom) × ONE_OFF × typical ÷ links. Being one of Taylor Swift's 133 collaborators says less
  *    than being one of King Gizzard's 6, but never less than the bottom. Each song after the first closes a share
  *    of the gap to the top (REPEATS closeGap): only a long partnership gets near it (Ambrose Kenny-Smith's 57
- *    songs with GUM). Jello Biafra (50 collaborators) with King Gizzard is 0.43 for one song.
+ *    songs with GUM). A busy artist's regulars climb only their share of that (typical ÷ links): Ben Lanz's 18
+ *    songs with Taylor Swift (185 collaborators) take him from 0.34 to 0.38, not 0.89. Jello Biafra (50
+ *    collaborators) with King Gizzard is 0.43 for one song.
  *  - Opening: the bottom for one show, the top for two or more, however many: opening for a band twice is as
  *    telling as opening for them 400 times, and once is already close.
  */
@@ -214,7 +216,9 @@ export function rangeWeight(
   const share = busiest !== undefined && hub && busiest > hub.typical ? hub.typical / busiest : 1;
   const start = !hub ? lo : lo + (hi - lo) * ONE_OFF * share;
   const closeGap = REPEATS[relType]?.closeGap;
-  const weight = count === undefined || count <= 1 ? start : closeGap === undefined ? hi : hi - (hi - start) * (1 - closeGap) ** (count - 1);
+  // Repeats climb towards the top, a busy artist's regulars only their share of the way (typical ÷ links)
+  const climb = count === undefined || count <= 1 ? 0 : 1 - (1 - (closeGap ?? 1)) ** (count - 1);
+  const weight = !hub ? (climb > 0 ? hi : lo) : start + (hi - start) * climb * share;
   return { weight, start, range: [lo, hi] };
 }
 

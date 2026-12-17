@@ -166,7 +166,9 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
           percentile: 14 / 6): bottom + (top − bottom) × ONE_OFF × typical / links, never under the bottom
           and not compounded over both ends (Jello Biafra's 50 collaborators: 0.43). Each song after the
           first closes 20% (producing 10%) of the gap to the top, so only a long partnership gets near it
-          (Ambrose Kenny-Smith's 57 songs with GUM: 0.90; REPEATS closeGap, from edges.count). Opening: the bottom once, the
+          (Ambrose Kenny-Smith's 57 songs with GUM: 0.90; REPEATS closeGap, from edges.count). A busy artist's
+          regulars climb only typical / links of that way (Ben Lanz's 18 songs with Taylor Swift, 185
+          collaborators: 0.34 → 0.38). Opening: the bottom once, the
           top for two shows or more, however many. Memberships and supporting musicians are single weights,
           never damped. Counts come from graphDb.getRelDegree (one GROUP BY over those edge types the first
           time it's asked); an artist fetched from Postgres or MusicBrainz is counted from the links that
