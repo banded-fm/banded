@@ -200,7 +200,7 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
           for typing it (clamped when left); a type off is greyed (all but its checkbox), both showing 0. Types that repeat (REPEATS:
           collaborated_with, produced_for, opened_for) get a range instead, two thumbs and two boxes (REL_RANGES;
           GraphAccess.weights holds the bottoms, rangeTop the tops; localStorage `scoreSettings.v2`, the v1 ranges
-          meant once / often). Under each thumb: "Busy artist" / "Long partnership", "1" / "2+" (placeEndLabels: centred on it, inside the track, pushed apart
+          meant once / often). Under each thumb: "Once" / "Often", "1" / "2+" (placeEndLabels: centred on it, inside the track, pushed apart
           rather than overlapping). Damping factor and free steps each have a checkbox too
           (DampingSetting on / freeOn, settingsDamping): damping off is a factor of 1.00 and turns free steps off;
           free steps off is 0. Rows are a grid (.score-setting): label | slider | boxes; phones: label and boxes on
