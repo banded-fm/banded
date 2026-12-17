@@ -4,6 +4,7 @@ import {
   defaultSettings, isDefault, isRanged, MAX_FREE, MIN_FACTOR, MIN_WEIGHT, SCORE_TYPES,
   type DampingSetting, type ScoreSettings, type TypeSetting,
 } from "../pages/scoreSettings";
+import { HUB_DAMPED } from "../pages/similarity";
 
 interface Props {
   open: boolean;
@@ -56,6 +57,12 @@ export function ScoreSettingsDialog({ open, onClose, settings, onChange, note }:
           );
         })}
       </ul>
+
+      <p style={styles.note2}>
+        A collaborator or producer counts for the top of its range, less when the busier of the two artists has more
+        of them than is typical ({HUB_DAMPED.collaborated_with!.typical} collaborators, {HUB_DAMPED.produced_for!.typical} production credits),
+        down to the bottom for the most prolific. Each song after the first moves it back towards the top.
+      </p>
 
       <h3 className="eyebrow" style={styles.heading}>Damping</h3>
       <p style={styles.text2}>Longer connection paths count for less: each step multiplies the path's score by the damping factor.</p>
@@ -303,6 +310,7 @@ function EndLabels({ ends, lo, hi }: { ends: [string, string]; lo: number; hi: n
 const styles: Record<string, React.CSSProperties> = {
   lead: { fontSize: "16px", fontWeight: 400, lineHeight: 1.45 },
   heading: { margin: "10px 0 0", color: "#7A1631" },
+  note2: { fontSize: "14px", fontWeight: 400, lineHeight: 1.45, color: "#6B4A50" },
   text2: { fontSize: "15px", fontWeight: 400, lineHeight: 1.45 },
   list: { listStyle: "none", padding: 0, margin: 0, borderTop: "2px solid #2E0A14" },
   row: { padding: "12px 0", borderBottom: "1px solid #D8CBBB" },

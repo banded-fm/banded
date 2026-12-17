@@ -10,6 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "bench": "vitest run -c vitest.bench.config.ts",
+    "bench:save": "BENCH_SAVE=1 vitest run -c vitest.bench.config.ts",
     "upload-graph": "npx wrangler r2 object put musicscenemap-graph/graph.db.gz --file public/graph.db.gz --content-type application/gzip --remote",
     "fetch-graph": "python3 scripts/graph_schema.py",
     "add-concerts": "python3 scripts/add_concertdb_edges.py",

@@ -160,19 +160,17 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
           computed once), so strong ties are short; the first FREE_HOPS (2) hops are
           free (bandmates through their band score 100), each hop after that adds
           HOP_DISTANCE (-ln 0.9)
-        → Hub damping (HUB_DAMPED): collaborated_with, produced_for and support_musician
-          hops are weakened at an artist with more such links than typical (~90th
-          percentile: 14 / 6 / 2): x (typical / count) at each end, so being one of
-          Taylor Swift's 133 collaborators counts 0.1x. Memberships and opened_for are
-          never damped. Counts come from graphDb.getRelDegree (one GROUP BY over those
-          edge types the first time it's asked); an artist fetched from Postgres or
-          MusicBrainz is counted from the links that came with it
-        → Repeats (REPEATS, from edges.count): REL_WEIGHTS is a one-time tie, REPEATS max the top. Each extra
-          song credit closes 20% of the gap to 1.0 (collaborated_with 0.8 -> 0.97 at 10
-          songs); producing climbs slower to a 0.75 ceiling, below every other
-          relationship (0.30 once, 0.61 an album, 0.71 two); opened_for is 0.8 once and
-          0.9 for two shows or more, however many.
-          graph-neighbors returns the count too (Postgres relationships.count)
+        → Ranges (REL_RANGES, rangeWeight): collaborated_with [0.3, 0.8], produced_for [0.1, 0.4],
+          opened_for [0.8, 0.9]. Collaborating and producing (HUB_DAMPED) sit at the top, lower when the
+          busier of the two artists has more such links than typical (~90th percentile: 14 / 6):
+          bottom + (top − bottom) × typical / links, never under the bottom and not compounded over both
+          ends (Jello Biafra's 50 collaborators: 0.44). Each song after the first closes 20% (producing 10%)
+          of the gap back to the top (REPEATS closeGap, from edges.count). Opening: the bottom once, the
+          top for two shows or more, however many. Memberships and supporting musicians are single weights,
+          never damped. Counts come from graphDb.getRelDegree (one GROUP BY over those edge types the first
+          time it's asked); an artist fetched from Postgres or MusicBrainz is counted from the links that
+          came with it; graph-neighbors returns the song counts too (Postgres relationships.count). The path
+          panel shows each ranged hop's range, the busy artist and its count, and the songs (stepNotes)
         → Pair score = 100 x e^(-path length) = the shortest path's (damped) weights
           multiplied x 0.9 per hop after the second. Each (liked, compared) pair is a
           bidirectional Dijkstra (connect): it grows whichever end has the smaller
@@ -199,10 +197,9 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
         → Scoring settings (components/ScoreSettingsDialog.tsx, pages/scoreSettings.ts; the "Scoring settings" link
           under See score / Find concerts): per type (SCORE_TYPES) on/off, a weight slider (0.05-1; a short line marks the default) and a text box
           for typing it (clamped when left); a type off is greyed (all but its checkbox), both showing 0. Types that repeat (REPEATS:
-          collaborated_with, produced_for, opened_for) get a range instead, two thumbs and two boxes: the bottom is a
-          one-time tie, the top REPEATS max (GraphAccess.repeatMax): opening twice or more is the top, collaborating
-          and producing climb from the bottom towards it with each song (closeGap; never quite reaching it). Under
-          each thumb: "Once" / "Often", "1" / "2+" (placeEndLabels: centred on it, inside the track, pushed apart
+          collaborated_with, produced_for, opened_for) get a range instead, two thumbs and two boxes (REL_RANGES;
+          GraphAccess.weights holds the bottoms, rangeTop the tops; localStorage `scoreSettings.v2`, the v1 ranges
+          meant once / often). Under each thumb: "Prolific" / "Typical", "1" / "2+" (placeEndLabels: centred on it, inside the track, pushed apart
           rather than overlapping). Damping factor and free steps each have a checkbox too
           (DampingSetting on / freeOn, settingsDamping): damping off is a factor of 1.00 and turns free steps off;
           free steps off is 0. Rows are a grid (.score-setting): label | slider | boxes; phones: label and boxes on
@@ -412,6 +409,7 @@ src/
 │   ├── searchResolution.test.ts  — MBID-vs-name search resolution.
 │   ├── artistSuggest.test.ts     — Dropdown suggestion merging and labels.
 │   └── fixtures/         — Captured MusicBrainz API responses (search-fuzz, artist-arctic-monkeys, etc.).
+├── bench/                — The connection-score benchmark (npm run bench): pairs.ts, scores.run.ts, baseline.json.
 ├── staleVersion.ts      — After a deploy an open tab's lazily loaded files are gone: reloadForNewVersion (once per 10 s),
 │                           isStaleFileError. Used by main.tsx (vite:preloadError) and the Map route's lazy import.
 ├── App.tsx               — Router (createBrowserRouter with the deploy's base, 7 routes: Home at /, Graph at /graph, Map at /map, Connection at /connection (/proximity redirects there), Upcoming at /upcoming, Play, About; unknown paths go home).
@@ -612,6 +610,11 @@ Vitest tests in `src/test/musicbrainz.integration.test.ts` are regression guards
 - Supporting musician extraction (Arctic Monkeys → Tom Rowley, Tyler Parkford)
 
 The rate limiter in `mbFetch` is skipped when `process.env.VITEST` is set. To refresh a fixture, re-capture the MusicBrainz API response for the relevant MBID.
+
+`npm run bench` (src/bench, vitest.bench.config.ts; not part of `npm test`: it needs `public/graph.db.gz`) scores the
+pairs in `src/bench/pairs.ts` on the real graph and prints a table against `src/bench/baseline.json`, with each
+pair's strongest path; `npm run bench:save` makes the run the new baseline. Run it before and after a scoring
+change and put the table in the PR; add a pair whenever a score looks wrong.
 
 `src/test/similarity.test.ts` unit-tests the connection score's logic (`src/pages/similarity.ts`) against an in-memory fake graph (no sql.js needed). Covers: relationship-weight ordering (member_of > former_member_of > support_musician > album credits), strongest-path scoring (weights multiplied, 0.9 per extra hop; a long strong path beats a short weak one; the hop limit), band-tied vs album-only ranking, unreachable artists scoring zero, unknown/not-found artists, breakdown sort order, and the overall score (best match plus a diminishing bonus for other good matches; never lowered by adding an artist).
 

@@ -46,16 +46,16 @@ export interface PathStep {
   from: SimNode;
   to: SimNode;
   relType: string;
-  /** The weight this hop counted for, 0..1: REL_WEIGHTS, damped for hub artists (see HUB_DAMPED). */
+  /** The weight this hop counted for, 0..1: REL_WEIGHTS, or for a ranged type where it sits in its range (REL_RANGES). */
   weight: number;
-  /** The weight before hub damping: REL_WEIGHTS, raised for repeats (see REPEATS). Defaults to `weight`. */
-  baseWeight?: number;
-  /** The one-time weight (REL_WEIGHTS or the viewer's), when repeats raised it to baseWeight. */
-  plainWeight?: number;
+  /** A ranged type (REL_RANGES): the range the weight came from, [bottom, top]. */
+  range?: [number, number];
+  /** A ranged type: where in the range it started, before repeats (the top, unless `hub` brought it down). */
+  start?: number;
+  /** The busier of the two artists, when it has more links of this kind than typical (HUB_DAMPED): it brought `start` down. */
+  hub?: { node: SimNode; count: number; typical: number };
   /** How often (song credits, shows), when the graph knows. */
   count?: number;
-  /** The hub artists that damped this hop: their count of this kind of link. */
-  hubs?: Array<{ node: SimNode; count: number }>;
   /** True when `from` is the edge's source (e.g. the member, or the opener); undefined when unknown. */
   fromIsSource?: boolean;
 }
@@ -96,8 +96,8 @@ export interface GraphAccess {
    * they name; 0 leaves that type out of the search. Optional: without it, REL_WEIGHTS.
    */
   weights?: Weights;
-  /** The top of each repeatable type's range (REPEATS max), the viewer's in place of the defaults. */
-  repeatMax?: Weights;
+  /** The top of each ranged type's range (REL_RANGES), the viewer's in place of the defaults; `weights` holds the bottoms. */
+  rangeTop?: Weights;
   /** The viewer's hop damping (the scoring settings), in place of FREE_HOPS / HOP_DAMPING. */
   damping?: Damping;
 }
@@ -123,9 +123,10 @@ export const REL_WEIGHTS: Record<string, number> = {
   former_member_of: 0.85, // former member
   support_musician: 0.8, // touring or supporting musician
   collaborator: 0.8, // album co-credit between two people (graphs built before collaborated_with)
-  collaborated_with: 0.8, // sang, played or performed on the other artist's records
-  produced_for: 0.3, // produced the other artist's records: weak once, never as close as the others (REPEATS)
-  opened_for: 0.8, // opened for the headliner at least once (banded-data)
+  // The ranged types (REL_RANGES): where a one-time tie with an artist of typical size sits
+  collaborated_with: 0.8, // sang, played or performed on the other artist's records (the top of its range)
+  produced_for: 0.4, // produced the other artist's records (the top of its range)
+  opened_for: 0.8, // opened for the headliner once (banded-data; the bottom of its range)
   // Album credits (person -> album), from older graphs that had album nodes.
   producer: 0.4,
   vocal: 0.35,
@@ -155,64 +156,62 @@ export function relDistance(relType: string): number {
   return REL_DISTANCES[relType] ?? DEFAULT_REL_DISTANCE;
 }
 
-// --- Repeats ------------------------------------------------------------------
+// --- Ranges: repeats and busy artists ----------------------------------------
 
 /**
- * How repeating a relationship makes it stronger. REL_WEIGHTS is the weight of a
- * one-time tie.
- *  - `closeGap`: each repeat after the first closes this share of the remaining
- *    gap to `max`, so a frequent collaborator is closer than a one-time one
- *    (collaborating: 0.8 -> 0.84 -> 0.87 ... 0.97 at 10 songs). Producing climbs
- *    slowly to a ceiling below every other relationship's one-time weight: 0.30
- *    once, 0.46 for 5 songs, 0.61 for an album (12), 0.71 for two, never above 0.75.
- *  - no `closeGap`: twice or more, however many more, is `max` (opening: 0.8 once,
- *    0.9 for two shows or 400): opening for a band twice is as telling as opening
- *    for them 400 times, and once is already close.
- * `max` is the top of the type's range: the viewer can set it (GraphAccess.repeatMax).
- * A weight at or above it stays as set; a type turned off (0) stays off.
+ * Types whose weight is a range, [bottom, top] (two thumbs in the scoring settings; GraphAccess.weights holds the
+ * viewer's bottoms, rangeTop their tops). Where a tie sits in it:
+ *  - Collaborating and producing (HUB_DAMPED): at the top, unless the busier of the two artists has more such links
+ *    than is typical, which brings it down towards the bottom: bottom + (top − bottom) × typical ÷ links. Being one
+ *    of Taylor Swift's 133 collaborators says less than being one of King Gizzard's 6, but never less than the
+ *    bottom. Then each song after the first closes a share of the gap back to the top (REPEATS closeGap), so a
+ *    busy artist's frequent collaborator climbs back: Jello Biafra (50 collaborators) with King Gizzard is 0.44 for
+ *    one song, 0.63 for five.
+ *  - Opening: the bottom for one show, the top for two or more, however many: opening for a band twice is as
+ *    telling as opening for them 400 times, and once is already close.
  */
-export const REPEATS: Record<string, { closeGap?: number; max: number }> = {
-  collaborated_with: { closeGap: 0.2, max: 1 },
-  produced_for: { closeGap: 0.1, max: 0.75 },
-  opened_for: { max: 0.9 },
+export const REL_RANGES: Record<string, [number, number]> = {
+  collaborated_with: [0.3, 0.8],
+  produced_for: [0.1, 0.4],
+  opened_for: [0.8, 0.9],
 };
 
-/** A relationship's weight given how often it happened (unknown count = once). */
-export function repeatWeight(relType: string, count?: number, weights?: Weights, repeatMax?: Weights): number {
-  const w = relWeight(relType, weights);
-  const rule = REPEATS[relType];
-  if (!rule || w <= 0 || count === undefined || count <= 1) return w;
-  const max = repeatMax?.[relType] ?? rule.max;
-  if (w >= max) return w;
-  if (rule.closeGap === undefined) return max;
-  return max - (max - w) * (1 - rule.closeGap) ** (count - 1);
-}
-
-// --- Hub damping --------------------------------------------------------------
+/** How repeats climb a ranged type: each one after the first closes `closeGap` of the gap to the top; none: straight to the top. */
+export const REPEATS: Record<string, { closeGap?: number }> = {
+  collaborated_with: { closeGap: 0.2 },
+  produced_for: { closeGap: 0.1 },
+  opened_for: {},
+};
 
 /**
- * Relationships weakened at artists with many of them: being one of Taylor
- * Swift's 133 collaborators says less than being one of King Gizzard's 6. At
- * each end of such a hop the weight is multiplied by (typical / count)^exponent
- * when the artist has more than `typical` links of that kind (never above 1).
- * `typical` is roughly the 90th percentile of the count in the graph.
- * Memberships and opened_for aren't damped: those are strong signals however
- * many an artist has.
+ * Collaborating and producing come down their range when the busier artist has more such links than `typical`
+ * (about the 90th percentile in the graph). Memberships, supporting musicians and opening aren't affected: those
+ * are strong signals however many an artist has (supporting-musician links are rare: 1,347 in the graph).
  */
-export const HUB_DAMPED: Record<string, { typical: number; exponent: number }> = {
-  collaborated_with: { typical: 14, exponent: 1 },
-  produced_for: { typical: 6, exponent: 1 },
-  support_musician: { typical: 2, exponent: 1 },
+export const HUB_DAMPED: Record<string, { typical: number }> = {
+  collaborated_with: { typical: 14 },
+  produced_for: { typical: 6 },
 };
 export const HUB_DAMPED_TYPES = Object.keys(HUB_DAMPED);
 
-/** The length a hub adds to a hop: −ln((typical / count)^exponent), 0 when not a hub. */
-function hubLength(graph: GraphAccess, node: SimNode, relType: string): { length: number; count?: number } {
-  const rule = HUB_DAMPED[relType];
-  if (!rule || !graph.degree) return { length: 0 };
-  const count = graph.degree(node.id, relType);
-  if (count === undefined || count <= rule.typical) return { length: 0 };
-  return { length: rule.exponent * Math.log(count / rule.typical), count };
+/**
+ * A ranged type's weight (REL_RANGES): `count` times (songs, shows; unknown = once), `busiest` the busier artist's
+ * count of links of this kind. `weights` / `rangeTop`: the viewer's bottoms and tops. 0 when the type is off.
+ */
+export function rangeWeight(
+  relType: string,
+  { count, busiest, weights, rangeTop }: { count?: number; busiest?: number; weights?: Weights; rangeTop?: Weights } = {}
+): { weight: number; start: number; range: [number, number] } {
+  const [bottom, top] = REL_RANGES[relType] ?? [relWeight(relType), relWeight(relType)];
+  const lo = weights?.[relType] ?? bottom;
+  const hi = Math.max(lo, rangeTop?.[relType] ?? top);
+  if (lo <= 0) return { weight: 0, start: 0, range: [0, 0] };
+  const hub = HUB_DAMPED[relType];
+  // Opening starts at the bottom; collaborating and producing at the top, lower for a busy artist
+  const start = !hub ? lo : busiest !== undefined && busiest > hub.typical ? lo + (hi - lo) * (hub.typical / busiest) : hi;
+  const closeGap = REPEATS[relType]?.closeGap;
+  const weight = count === undefined || count <= 1 ? start : closeGap === undefined ? hi : hi - (hi - start) * (1 - closeGap) ** (count - 1);
+  return { weight, start, range: [lo, hi] };
 }
 
 // --- Result shapes ----------------------------------------------------------
@@ -451,21 +450,29 @@ export class PathSearch {
   }
 }
 
-/** One hop from `from` to a neighbor: its length (−ln of its damped weight) and the PathStep it makes. */
+/** One hop from `from` to a neighbor: its length (−ln of its weight) and the PathStep it makes. */
 function hop(graph: GraphAccess, from: SimNode, { node, relType, outgoing, count }: SimNeighbor): { edge: number; step: PathStep } {
-  const atFrom = hubLength(graph, from, relType);
-  const atTo = hubLength(graph, node, relType);
   const { weights } = graph;
-  const repeated = count !== undefined && count > 1 && relType in REPEATS;
-  const plain = relWeight(relType, weights);
-  const base = repeated ? repeatWeight(relType, count, weights, graph.repeatMax) : plain;
+  let weight: number;
+  let ranged: Pick<PathStep, "range" | "start" | "hub"> = {};
+  if (relType in REL_RANGES) {
+    // The busier of the two artists, if it has more links of this kind than typical
+    const typical = HUB_DAMPED[relType]?.typical;
+    let hub: PathStep["hub"];
+    if (typical !== undefined && graph.degree) {
+      for (const end of [from, node]) {
+        const links = graph.degree(end.id, relType);
+        if (links !== undefined && links > typical && (!hub || links > hub.count)) hub = { node: end, count: links, typical };
+      }
+    }
+    const r = rangeWeight(relType, { count, busiest: hub?.count, weights, rangeTop: graph.rangeTop });
+    weight = r.weight;
+    ranged = { range: r.range, start: r.start, ...(hub ? { hub } : {}) };
+  } else {
+    weight = relWeight(relType, weights);
+  }
   // A type turned off (0) is infinitely long: never taken
-  const length = base <= 0 ? Infinity : repeated || weights ? Math.log(1 / base) : relDistance(relType);
-  const edge = length + atFrom.length + atTo.length;
-  const hubs = [
-    ...(atFrom.count ? [{ node: from, count: atFrom.count }] : []),
-    ...(atTo.count ? [{ node, count: atTo.count }] : []),
-  ];
+  const edge = weight <= 0 ? Infinity : relType in REL_RANGES || weights ? Math.log(1 / weight) : relDistance(relType);
   return {
     edge,
     step: {
@@ -473,10 +480,8 @@ function hop(graph: GraphAccess, from: SimNode, { node, relType, outgoing, count
       to: node,
       relType,
       weight: Math.exp(-edge),
-      baseWeight: base,
-      ...(base !== plain ? { plainWeight: plain } : {}),
+      ...ranged,
       ...(count !== undefined ? { count } : {}),
-      ...(hubs.length ? { hubs } : {}),
       fromIsSource: outgoing,
     },
   };

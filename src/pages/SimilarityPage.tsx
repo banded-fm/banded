@@ -5,7 +5,7 @@ import { useLingering } from "../components/useLingering";
 import { SheetScrim } from "../components/SheetScrim";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ScoreSettingsDialog } from "../components/ScoreSettingsDialog";
-import { isDefault, loadScoreSettings, saveScoreSettings, settingsDamping, settingsKey, settingsRepeatMax, settingsWeights, type ScoreSettings } from "./scoreSettings";
+import { isDefault, loadScoreSettings, saveScoreSettings, settingsDamping, settingsKey, settingsRangeTop, settingsWeights, type ScoreSettings } from "./scoreSettings";
 import { mergePairs, MIN_STRENGTH, resolveArtist, scoreLikedArtists, type PairScore, type SimilarityResult } from "./similarity";
 import { panelStyles, PathSteps, scoreColor, scoreFormula } from "../components/ConnectionPath";
 import { buildTieredGraphAccess } from "./tieredGraphAccess";
@@ -124,7 +124,7 @@ export function SimilarityPage() {
       const targetArtist = inputArtist(target, targetPick);
       await tiered.prepareArtists([targetArtist]);
       if (stopped()) return;
-      const graph = { ...tiered.build(), weights: settingsWeights(settings), repeatMax: settingsRepeatMax(settings), damping: settingsDamping(settings) };
+      const graph = { ...tiered.build(), weights: settingsWeights(settings), rangeTop: settingsRangeTop(settings), damping: settingsDamping(settings) };
       const targetNode = resolveArtist(graph, targetArtist);
       if (!targetNode) {
         setResult({
