@@ -124,8 +124,8 @@ export const REL_WEIGHTS: Record<string, number> = {
   support_musician: 0.8, // touring or supporting musician
   collaborator: 0.8, // album co-credit between two people (graphs built before collaborated_with)
   // The ranged types (REL_RANGES): where a one-time tie with an artist of typical size sits
-  collaborated_with: 0.8, // sang, played or performed on the other artist's records (the top of its range)
-  produced_for: 0.4, // produced the other artist's records (the top of its range)
+  collaborated_with: 0.78, // sang, played or performed on the other artist's records (once, ONE_OFF up its range)
+  produced_for: 0.34, // produced the other artist's records (once, ONE_OFF up its range)
   opened_for: 0.8, // opened for the headliner once (banded-data; the bottom of its range)
   // Album credits (person -> album), from older graphs that had album nodes.
   producer: 0.4,
@@ -161,22 +161,25 @@ export function relDistance(relType: string): number {
 /**
  * Types whose weight is a range, [bottom, top] (two thumbs in the scoring settings; GraphAccess.weights holds the
  * viewer's bottoms, rangeTop their tops). Where a tie sits in it:
- *  - Collaborating and producing (HUB_DAMPED): at the top, unless the busier of the two artists has more such links
- *    than is typical, which brings it down towards the bottom: bottom + (top − bottom) × typical ÷ links. Being one
- *    of Taylor Swift's 133 collaborators says less than being one of King Gizzard's 6, but never less than the
- *    bottom. Then each song after the first closes a share of the gap back to the top (REPEATS closeGap), so a
- *    busy artist's frequent collaborator climbs back: Jello Biafra (50 collaborators) with King Gizzard is 0.44 for
- *    one song, 0.63 for five.
+ *  - Collaborating and producing (HUB_DAMPED): one song with an artist of typical size starts ONE_OFF of the way
+ *    up (0.78 of 0.30–0.90), lower when the busier of the two artists has more such links than is typical:
+ *    bottom + (top − bottom) × ONE_OFF × typical ÷ links. Being one of Taylor Swift's 133 collaborators says less
+ *    than being one of King Gizzard's 6, but never less than the bottom. Each song after the first closes a share
+ *    of the gap to the top (REPEATS closeGap): only a long partnership gets near it (Ambrose Kenny-Smith's 57
+ *    songs with GUM). Jello Biafra (50 collaborators) with King Gizzard is 0.43 for one song.
  *  - Opening: the bottom for one show, the top for two or more, however many: opening for a band twice is as
  *    telling as opening for them 400 times, and once is already close.
  */
 export const REL_RANGES: Record<string, [number, number]> = {
-  collaborated_with: [0.3, 0.8],
+  collaborated_with: [0.3, 0.9],
   produced_for: [0.1, 0.4],
   opened_for: [0.8, 0.9],
 };
 
 /** How repeats climb a ranged type: each one after the first closes `closeGap` of the gap to the top; none: straight to the top. */
+/** Where a one-off collaboration or production with an artist of typical size starts: this share of the way up its range. */
+export const ONE_OFF = 0.8;
+
 export const REPEATS: Record<string, { closeGap?: number }> = {
   collaborated_with: { closeGap: 0.2 },
   produced_for: { closeGap: 0.1 },
@@ -208,7 +211,8 @@ export function rangeWeight(
   if (lo <= 0) return { weight: 0, start: 0, range: [0, 0] };
   const hub = HUB_DAMPED[relType];
   // Opening starts at the bottom; collaborating and producing at the top, lower for a busy artist
-  const start = !hub ? lo : busiest !== undefined && busiest > hub.typical ? lo + (hi - lo) * (hub.typical / busiest) : hi;
+  const share = busiest !== undefined && hub && busiest > hub.typical ? hub.typical / busiest : 1;
+  const start = !hub ? lo : lo + (hi - lo) * ONE_OFF * share;
   const closeGap = REPEATS[relType]?.closeGap;
   const weight = count === undefined || count <= 1 ? start : closeGap === undefined ? hi : hi - (hi - start) * (1 - closeGap) ** (count - 1);
   return { weight, start, range: [lo, hi] };

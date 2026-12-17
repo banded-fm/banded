@@ -19,9 +19,9 @@ export const SCORE_TYPES: ScoreType[] = [
   { type: "member_of", label: "Member", what: "in the band now" },
   { type: "former_member_of", label: "Former member", what: "used to be in the band" },
   { type: "support_musician", label: "Supporting musician", what: "played live or on records with the band" },
-  { type: "collaborated_with", label: "Collaborator", what: "sang or played on their records", ends: ["Prolific", "Typical"] },
+  { type: "collaborated_with", label: "Collaborator", what: "sang or played on their records", ends: ["Busy artist", "Long partnership"] },
   { type: "opened_for", label: "Opened for", what: "shared a bill", ends: ["1", "2+"] },
-  { type: "produced_for", label: "Producer", what: "produced their records", ends: ["Prolific", "Typical"] },
+  { type: "produced_for", label: "Producer", what: "produced their records", ends: ["Busy artist", "Long partnership"] },
 ];
 
 export interface TypeSetting {

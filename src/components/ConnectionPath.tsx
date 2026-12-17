@@ -34,8 +34,8 @@ const LINKS_OF: Record<string, string> = { collaborated_with: "collaborators", p
 
 /**
  * Why a hop counts for what it does. A ranged type (REL_RANGES) shows its range and where the tie sits in it: brought
- * down by a busy artist ("Range 0.30–0.80. Jello Biafra has 50 collaborators, 14 is typical: 0.44"), then raised by
- * repeats ("5 songs: 0.44 → 0.63"; "2 shows: 0.90").
+ * down by a busy artist ("Range 0.30–0.90. Jello Biafra has 50 collaborators, 14 is typical: 0.43"), then raised by
+ * repeats ("5 songs: 0.43 → 0.71"; "2 shows: 0.90").
  */
 export function stepNotes(step: PathStep): string[] {
   const notes: string[] = [];
@@ -49,7 +49,7 @@ export function stepNotes(step: PathStep): string[] {
       const links = LINKS_OF[step.relType] ?? "links of this kind";
       notes.push(`${range}. ${step.hub.node.name} has ${step.hub.count} ${links}, ${step.hub.typical} is typical: ${f(step.start)}`);
     } else if (step.relType in LINKS_OF) {
-      notes.push(`${range}: the top, neither artist being unusually busy`);
+      notes.push(`${range}. Neither artist is unusually busy: ${f(step.start)}`);
     } else {
       notes.push(range);
     }

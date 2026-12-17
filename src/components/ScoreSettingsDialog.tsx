@@ -59,9 +59,10 @@ export function ScoreSettingsDialog({ open, onClose, settings, onChange, note }:
       </ul>
 
       <p style={styles.note2}>
-        A collaborator or producer counts for the top of its range, less when the busier of the two artists has more
-        of them than is typical ({HUB_DAMPED.collaborated_with!.typical} collaborators, {HUB_DAMPED.produced_for!.typical} production credits),
-        down to the bottom for the most prolific. Each song after the first moves it back towards the top.
+        A one-off collaborator or producer starts most of the way up its range, lower when the busier of the two
+        artists has more of them than is typical ({HUB_DAMPED.collaborated_with!.typical} collaborators, {HUB_DAMPED.produced_for!.typical} production
+        credits), down to the bottom for the busiest. Each song after the first moves it towards the top, which only a
+        long partnership gets near.
       </p>
 
       <h3 className="eyebrow" style={styles.heading}>Damping</h3>

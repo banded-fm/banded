@@ -459,19 +459,19 @@ describe("hub damping", () => {
     const g = hubGraph();
     const star = computeSimilarity(g, "Fan", ["Star"]).pairs[0]!;
     const indie = computeSimilarity(g, "Fan", ["Indie"]).pairs[0]!;
-    expect(indie.score).toBe(80); // the top: neither artist is busy
-    expect(star.score).toBe(35); // 0.3 + 0.5 x 14/140
+    expect(indie.score).toBe(78); // a one-off: ONE_OFF (0.8) up 0.3-0.9; neither artist is busy
+    expect(star.score).toBe(35); // 0.3 + 0.6 x 0.8 x 14/140
     const step = star.path![0]!;
-    expect(step).toMatchObject({ range: [0.3, 0.8], hub: { node: { id: "Star" }, count: 140, typical: 14 } });
-    expect(step.weight).toBeCloseTo(0.35);
-    expect(step.start).toBeCloseTo(0.35);
+    expect(step).toMatchObject({ range: [0.3, 0.9], hub: { node: { id: "Star" }, count: 140, typical: 14 } });
+    expect(step.weight).toBeCloseTo(0.348);
+    expect(step.start).toBeCloseTo(0.348);
     // However busy, never under the bottom
     expect(rangeWeight("collaborated_with", { busiest: 1_000_000 }).weight).toBeGreaterThan(0.3);
   });
 
   it("counts the busier artist only, not both", () => {
     // Both ends busy: the busier decides; the damping doesn't compound
-    expect(rangeWeight("collaborated_with", { busiest: 140 }).weight).toBeCloseTo(0.35);
+    expect(rangeWeight("collaborated_with", { busiest: 140 }).weight).toBeCloseTo(0.348);
   });
 
   it("never damps memberships, supporting musicians or opened_for", () => {
@@ -485,33 +485,36 @@ describe("hub damping", () => {
   });
 
   it("doesn't damp when the graph can't count links", () => {
-    expect(computeSimilarity(hubGraph(false), "Fan", ["Star"]).pairs[0]!.score).toBe(80);
+    expect(computeSimilarity(hubGraph(false), "Fan", ["Star"]).pairs[0]!.score).toBe(78);
   });
 });
 
 describe("ranges: repeats and busy artists", () => {
   const w = (t: string, count?: number, busiest?: number) => rangeWeight(t, { count, busiest }).weight;
 
-  it("puts a one-time tie with an artist of typical size at the top", () => {
-    expect(w("collaborated_with", 1)).toBe(0.8);
-    expect(w("collaborated_with")).toBe(0.8); // unknown count = once
-    expect(w("produced_for", 1)).toBe(0.4);
-    expect(REL_RANGES.collaborated_with).toEqual([0.3, 0.8]);
+  it("starts a one-time tie with an artist of typical size ONE_OFF of the way up, below the top", () => {
+    expect(w("collaborated_with", 1)).toBeCloseTo(0.78);
+    expect(w("collaborated_with")).toBeCloseTo(0.78); // unknown count = once
+    expect(w("produced_for", 1)).toBeCloseTo(0.34);
+    expect(REL_RANGES.collaborated_with).toEqual([0.3, 0.9]);
     expect(REL_RANGES.produced_for).toEqual([0.1, 0.4]);
   });
 
   it("lifts a busy artist's frequent collaborator back towards the top, never past it", () => {
-    // Jello Biafra: 50 collaborators (14 typical) -> 0.3 + 0.5 x 0.28 = 0.44 for one song
-    expect(w("collaborated_with", 1, 50)).toBeCloseTo(0.44);
-    expect(w("collaborated_with", 2, 50)).toBeCloseTo(0.8 - 0.36 * 0.8);
-    expect(w("collaborated_with", 5, 50)).toBeCloseTo(0.8 - 0.36 * 0.8 ** 4);
-    expect(w("collaborated_with", 500, 50)).toBeLessThanOrEqual(0.8);
+    // Jello Biafra: 50 collaborators (14 typical) -> 0.3 + 0.6 x 0.8 x 0.28 = 0.43 for one song
+    const biafra = 0.3 + 0.6 * 0.8 * 0.28;
+    expect(w("collaborated_with", 1, 50)).toBeCloseTo(biafra);
+    expect(w("collaborated_with", 2, 50)).toBeCloseTo(0.9 - (0.9 - biafra) * 0.8);
+    expect(w("collaborated_with", 5, 50)).toBeCloseTo(0.9 - (0.9 - biafra) * 0.8 ** 4);
+    expect(w("collaborated_with", 500, 50)).toBeLessThanOrEqual(0.9);
     // Producing climbs slower (10% of the gap a song)
-    expect(w("produced_for", 2, 60)).toBeCloseTo(0.4 - (0.4 - 0.13) * 0.9);
+    expect(w("produced_for", 2, 60)).toBeCloseTo(0.4 - (0.4 - 0.124) * 0.9);
   });
 
-  it("leaves a typical artist's repeats at the top", () => {
-    expect(w("collaborated_with", 10)).toBe(0.8);
+  it("takes a long partnership to get near the top", () => {
+    expect(w("collaborated_with", 2)).toBeCloseTo(0.9 - 0.12 * 0.8);
+    expect(w("collaborated_with", 10)).toBeCloseTo(0.9 - 0.12 * 0.8 ** 9);
+    expect(w("collaborated_with", 57)).toBeCloseTo(0.9); // Ambrose Kenny-Smith and GUM
   });
 
   it("never lets producing reach any other relationship's one-time weight", () => {
@@ -547,10 +550,11 @@ describe("ranges: repeats and busy artists", () => {
     };
     const session = computeSimilarity(g, "Session", ["Band"]).pairs[0]!;
     const guest = computeSimilarity(g, "Guest", ["Band"]).pairs[0]!;
-    // No link counts here: neither artist is busy, so both sit at the top whatever the songs
-    expect(session.score).toBe(80);
-    expect(guest.score).toBe(80);
-    expect(session.path![0]).toMatchObject({ count: 10, range: [0.3, 0.8], start: 0.8 });
+    // Neither artist is busy: a one-off starts at 0.78, ten songs climb to 0.88
+    expect(session.score).toBe(88);
+    expect(guest.score).toBe(78);
+    expect(session.path![0]).toMatchObject({ count: 10, range: [0.3, 0.9] });
+    expect(session.path![0]!.start).toBeCloseTo(0.78);
     expect(computeSimilarity(g, "Opener", ["Headliner"]).pairs[0]!.score).toBe(90);
   });
 });
@@ -574,6 +578,7 @@ describe("weak paths", () => {
       degree: (id) => degrees[id] ?? 2,
       // A collaborator range down to almost 0 (as damping went before it had a floor), for paths this weak
       weights: { collaborated_with: 1e-9 },
+      rangeTop: { collaborated_with: 1 },
     };
   }
 
@@ -623,10 +628,10 @@ describe("weak paths", () => {
     expect(stats.capped).toBe(true);
     const small = computeSimilarity(g, "Hub", ["Small"]).pairs[0]!;
     expect(small.path!.map((s) => `${s.from.name}->${s.to.name}`)).toEqual(["Small->Mid", "Mid->Hub"]);
-    expect(small.score).toBe(64);
+    expect(small.score).toBe(61);
     const hub = computeSimilarity(g, "Small", ["Hub"]).pairs[0]!;
     expect(hub.path!.map((s) => `${s.from.name}->${s.to.name}`)).toEqual(["Hub->Mid", "Mid->Small"]);
-    expect(hub.score).toBe(64);
+    expect(hub.score).toBe(61);
   });
 });
 
@@ -650,6 +655,7 @@ describe("two passes (the Connection page)", () => {
       degree: (id) => degrees[id] ?? 2,
       // A collaborator range down to almost 0 (as damping went before it had a floor), for paths this weak
       weights: { collaborated_with: 1e-9 },
+      rangeTop: { collaborated_with: 1 },
     };
   }
 
@@ -695,6 +701,7 @@ describe("one liked artist at a time (the Connection page's rows)", () => {
       degree: (id) => degrees[id] ?? 2,
       // A collaborator range down to almost 0 (as damping went before it had a floor), for paths this weak
       weights: { collaborated_with: 1e-9 },
+      rangeTop: { collaborated_with: 1 },
     };
   }
   const star: SimNode = { id: "Star", name: "Star", type: "person" };

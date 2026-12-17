@@ -160,12 +160,13 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
           computed once), so strong ties are short; the first FREE_HOPS (2) hops are
           free (bandmates through their band score 100), each hop after that adds
           HOP_DISTANCE (-ln 0.9)
-        → Ranges (REL_RANGES, rangeWeight): collaborated_with [0.3, 0.8], produced_for [0.1, 0.4],
-          opened_for [0.8, 0.9]. Collaborating and producing (HUB_DAMPED) sit at the top, lower when the
-          busier of the two artists has more such links than typical (~90th percentile: 14 / 6):
-          bottom + (top − bottom) × typical / links, never under the bottom and not compounded over both
-          ends (Jello Biafra's 50 collaborators: 0.44). Each song after the first closes 20% (producing 10%)
-          of the gap back to the top (REPEATS closeGap, from edges.count). Opening: the bottom once, the
+        → Ranges (REL_RANGES, rangeWeight): collaborated_with [0.3, 0.9], produced_for [0.1, 0.4],
+          opened_for [0.8, 0.9]. A one-off collaboration or production starts ONE_OFF (0.8) of the way up
+          (0.78 / 0.34), lower when the busier of the two artists has more such links than typical (~90th
+          percentile: 14 / 6): bottom + (top − bottom) × ONE_OFF × typical / links, never under the bottom
+          and not compounded over both ends (Jello Biafra's 50 collaborators: 0.43). Each song after the
+          first closes 20% (producing 10%) of the gap to the top, so only a long partnership gets near it
+          (Ambrose Kenny-Smith's 57 songs with GUM: 0.90; REPEATS closeGap, from edges.count). Opening: the bottom once, the
           top for two shows or more, however many. Memberships and supporting musicians are single weights,
           never damped. Counts come from graphDb.getRelDegree (one GROUP BY over those edge types the first
           time it's asked); an artist fetched from Postgres or MusicBrainz is counted from the links that
@@ -199,7 +200,7 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
           for typing it (clamped when left); a type off is greyed (all but its checkbox), both showing 0. Types that repeat (REPEATS:
           collaborated_with, produced_for, opened_for) get a range instead, two thumbs and two boxes (REL_RANGES;
           GraphAccess.weights holds the bottoms, rangeTop the tops; localStorage `scoreSettings.v2`, the v1 ranges
-          meant once / often). Under each thumb: "Prolific" / "Typical", "1" / "2+" (placeEndLabels: centred on it, inside the track, pushed apart
+          meant once / often). Under each thumb: "Busy artist" / "Long partnership", "1" / "2+" (placeEndLabels: centred on it, inside the track, pushed apart
           rather than overlapping). Damping factor and free steps each have a checkbox too
           (DampingSetting on / freeOn, settingsDamping): damping off is a factor of 1.00 and turns free steps off;
           free steps off is 0. Rows are a grid (.score-setting): label | slider | boxes; phones: label and boxes on
