@@ -3,7 +3,7 @@
  * the strongest path hop by hop (with each hop's weight and why), and the
  * product that makes its score. Both panels use Explore's .info-panel look.
  */
-import { DEFAULT_DAMPING, REL_WEIGHTS, type PairScore, type PathStep } from "../pages/similarity";
+import { DEFAULT_DAMPING, type PairScore, type PathStep } from "../pages/similarity";
 import { relationSentence } from "../graph/relationships";
 
 export function scoreColor(score: number): string {
@@ -29,22 +29,38 @@ export function scoreFormula(pair: PairScore, minStrength: number): string {
   return `${weights}${damping} = ${shown} → ${pair.score}${floor}`;
 }
 
+/** What a busy artist has many of, per ranged type ("Jello Biafra has 50 collaborators"). */
+const LINKS_OF: Record<string, string> = { collaborated_with: "collaborators", produced_for: "production credits" };
+
 /**
- * Why a hop counts for what it does: how often it happened ("12 songs: 0.80 → 0.97"),
- * and hub damping ("Damped from 0.97: Taylor Swift has 133 links of this kind").
+ * Why a hop counts for what it does. A ranged type (REL_RANGES) shows its range and where the tie sits in it: brought
+ * down by a busy artist ("Range 0.30–0.90. Jello Biafra has 50 collaborators, 14 is typical: 0.43"), then raised by
+ * repeats ("5 songs: 0.43 → 0.51 (28% of the climb: Jello Biafra is busy)"; "2 shows: 0.90").
  */
 export function stepNotes(step: PathStep): string[] {
   const notes: string[] = [];
-  const base = step.baseWeight ?? step.weight;
-  if (step.count !== undefined) {
-    const unit = step.relType === "opened_for" ? "show" : "song";
-    const times = `${step.count} ${unit}${step.count === 1 ? "" : "s"}`;
-    const plain = step.plainWeight ?? REL_WEIGHTS[step.relType];
-    notes.push(plain !== undefined && base > plain ? `${times}: ${plain.toFixed(2)} → ${base.toFixed(2)}` : times);
-  }
-  if (step.hubs) {
-    const who = step.hubs.map((h) => `${h.node.name} has ${h.count}`).join(", ");
-    notes.push(`Damped from ${base.toFixed(2)}: ${who} links of this kind`);
+  const f = (n: number) => n.toFixed(2);
+  const unit = step.relType === "opened_for" ? "show" : "song";
+  const times = step.count !== undefined ? `${step.count} ${unit}${step.count === 1 ? "" : "s"}` : undefined;
+  if (step.range && step.start !== undefined) {
+    const [lo, hi] = step.range;
+    const range = `Range ${f(lo)}–${f(hi)}`;
+    if (step.hub) {
+      const links = LINKS_OF[step.relType] ?? "links of this kind";
+      notes.push(`${range}. ${step.hub.node.name} has ${step.hub.count} ${links}, ${step.hub.typical} is typical: ${f(step.start)}`);
+    } else if (step.relType in LINKS_OF) {
+      notes.push(`${range}. Neither artist is unusually busy: ${f(step.start)}`);
+    } else {
+      notes.push(range);
+    }
+    if (times) {
+      const climbed = step.weight > step.start + 0.005 ? `${times}: ${f(step.start)} → ${f(step.weight)}` : times;
+      // A busy artist's regulars climb only typical / links of the way
+      const share = step.hub && step.count! > 1 ? ` (${Math.round((100 * step.hub.typical) / step.hub.count)}% of the climb: ${step.hub.node.name} is busy)` : "";
+      notes.push(climbed + share);
+    }
+  } else if (times) {
+    notes.push(times);
   }
   return notes;
 }

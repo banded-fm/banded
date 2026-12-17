@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { placeEndLabels } from "../components/ScoreSettingsDialog";
-import { connect, pathStrength, repeatWeight, scorePair, type GraphAccess, type SimNeighbor, type SimNode } from "../pages/similarity";
+import { connect, pathStrength, rangeWeight, scorePair, type GraphAccess, type SimNeighbor, type SimNode } from "../pages/similarity";
 import {
-  defaultSettings, isDefault, loadScoreSettings, saveScoreSettings, settingsDamping, settingsKey, settingsRepeatMax, settingsWeights, SCORE_TYPES,
+  defaultSettings, isDefault, loadScoreSettings, saveScoreSettings, settingsDamping, settingsKey, settingsRangeTop, settingsWeights, SCORE_TYPES,
 } from "../pages/scoreSettings";
 
 /** a -member_of-> band <-member_of- b; a -opened_for-> c -opened_for-> b */
@@ -38,16 +38,16 @@ describe("scoring settings", () => {
     saveScoreSettings(s);
     expect(loadScoreSettings()).toEqual(s);
     saveScoreSettings(defaultSettings());
-    expect(localStorage.getItem("scoreSettings")).toBeNull();
+    expect(localStorage.getItem("scoreSettings.v2")).toBeNull();
   });
 
   it("ignores unreadable or out-of-range saved values", () => {
-    localStorage.setItem("scoreSettings", JSON.stringify({ types: { member_of: { on: "yes", weight: 7 }, opened_for: 3 }, damping: { free: 40, factor: 0.1 } }));
+    localStorage.setItem("scoreSettings.v2", JSON.stringify({ types: { member_of: { on: "yes", weight: 7 }, opened_for: 3 }, damping: { free: 40, factor: 0.1 } }));
     const s = loadScoreSettings();
     expect(s.types.member_of).toEqual({ on: true, weight: 1 });
     expect(s.types.opened_for).toEqual(defaultSettings().types.opened_for);
     expect(s.damping).toEqual({ free: 6, factor: 0.5, on: true, freeOn: true });
-    localStorage.setItem("scoreSettings", "{oops");
+    localStorage.setItem("scoreSettings.v2", "{oops");
     expect(isDefault(loadScoreSettings())).toBe(true);
   });
 
@@ -77,17 +77,21 @@ describe("the scorer with settings", () => {
     expect(connect(none, none.findNodeByName("a")!, none.findNodeByName("b")!)).toBeNull();
   });
 
-  it("raises repeats from the viewer's weight", () => {
-    expect(repeatWeight("opened_for", 2, { opened_for: 0.5 })).toBe(0.9);
-    expect(repeatWeight("opened_for", 1, { opened_for: 0.5 }, { opened_for: 0.7 })).toBe(0.5);
-    expect(repeatWeight("opened_for", 3, { opened_for: 0.5 }, { opened_for: 0.7 })).toBe(0.7);
-    // Collaborating climbs from the bottom of its range towards the top
-    expect(repeatWeight("collaborated_with", 2, { collaborated_with: 0.5 }, { collaborated_with: 0.7 })).toBeCloseTo(0.54);
-    expect(repeatWeight("collaborated_with", 50, { collaborated_with: 0.5 }, { collaborated_with: 0.7 })).toBeCloseTo(0.7);
-    expect(repeatWeight("opened_for", 2, { opened_for: 0 })).toBe(0);
-    // Above producing's ceiling, a weight stays as set
-    expect(repeatWeight("produced_for", 12, { produced_for: 0.9 })).toBe(0.9);
-    expect(repeatWeight("collaborated_with", 1, { collaborated_with: 0.6 })).toBe(0.6);
+  it("uses the viewer's ranges", () => {
+    const w = (t: string, count: number | undefined, busiest: number | undefined, lo: number, hi?: number) =>
+      rangeWeight(t, { count, busiest, weights: { [t]: lo }, rangeTop: hi === undefined ? undefined : { [t]: hi } }).weight;
+    // Opening: the bottom once, the top twice or more
+    expect(w("opened_for", 1, undefined, 0.5, 0.7)).toBe(0.5);
+    expect(w("opened_for", 3, undefined, 0.5, 0.7)).toBe(0.7);
+    expect(w("opened_for", 2, undefined, 0.5)).toBe(0.9);   // the default top
+    expect(w("opened_for", 2, undefined, 0)).toBe(0);        // off
+    // Collaborating: the top, down towards the bottom for a busy artist, back up with songs
+    expect(w("collaborated_with", 1, undefined, 0.5, 0.7)).toBeCloseTo(0.66);   // ONE_OFF (0.8) of the way up
+    expect(w("collaborated_with", 1, 28, 0.5, 0.7)).toBeCloseTo(0.58);   // 14/28: half that
+    expect(w("collaborated_with", 2, 28, 0.5, 0.7)).toBeCloseTo(0.58 + 0.12 * 0.2 * 0.5);   // half the climb
+    expect(w("collaborated_with", 50, 28, 0.5, 0.7)).toBeCloseTo(0.64);
+    // A top under the bottom counts as the bottom
+    expect(w("produced_for", 12, 60, 0.9, 0.5)).toBe(0.9);
   });
 
   it("damps with the viewer's factor after their free steps", () => {
@@ -125,21 +129,22 @@ describe("ranges", () => {
 
   it("gives collaborating, producing and opening a range, the others a single weight", () => {
     const s = defaultSettings();
-    expect(s.types.collaborated_with).toEqual({ on: true, weight: 0.8, max: 1 });
+    expect(s.types.collaborated_with).toEqual({ on: true, weight: 0.3, max: 0.9 });
     expect(s.types.opened_for).toEqual({ on: true, weight: 0.8, max: 0.9 });
-    expect(s.types.produced_for).toEqual({ on: true, weight: 0.3, max: 0.75 });
+    expect(s.types.produced_for).toEqual({ on: true, weight: 0.1, max: 0.4 });
+    expect(s.types.support_musician).toEqual({ on: true, weight: 0.8 });
     expect(s.types.member_of!.max).toBeUndefined();
   });
 
   it("keeps the top of a saved range at or above its bottom", () => {
-    localStorage.setItem("scoreSettings", JSON.stringify({ types: { opened_for: { on: true, weight: 0.7, max: 0.2 } } }));
+    localStorage.setItem("scoreSettings.v2", JSON.stringify({ types: { opened_for: { on: true, weight: 0.7, max: 0.2 } } }));
     expect(loadScoreSettings().types.opened_for).toEqual({ on: true, weight: 0.7, max: 0.7 });
   });
 
   it("passes the tops to the scorer and keys them", () => {
     const s = defaultSettings();
     s.types.opened_for!.max = 0.95;
-    expect(settingsRepeatMax(s)).toEqual({ collaborated_with: 1, produced_for: 0.75, opened_for: 0.95 });
+    expect(settingsRangeTop(s)).toEqual({ collaborated_with: 0.9, produced_for: 0.4, opened_for: 0.95 });
     expect(settingsKey(s)).not.toBe(settingsKey(defaultSettings()));
   });
 });
@@ -156,7 +161,7 @@ describe("damping settings", () => {
   });
 
   it("keeps free steps off while damping is off when loading", () => {
-    localStorage.setItem("scoreSettings", JSON.stringify({ damping: { on: false, freeOn: true, free: 3, factor: 0.8 } }));
+    localStorage.setItem("scoreSettings.v2", JSON.stringify({ damping: { on: false, freeOn: true, free: 3, factor: 0.8 } }));
     const s = loadScoreSettings();
     expect(s.damping).toEqual({ on: false, freeOn: false, free: 3, factor: 0.8 });
   });
@@ -181,5 +186,13 @@ describe("range end labels", () => {
       expect(p[0]).toBeGreaterThanOrEqual(0);
       expect(p[1] + sizes[1]).toBeLessThanOrEqual(W);
     }
+  });
+});
+
+describe("saved settings from before the ranges changed meaning", () => {
+  beforeEach(() => localStorage.clear());
+  it("are left behind", () => {
+    localStorage.setItem("scoreSettings", JSON.stringify({ types: { collaborated_with: { on: true, weight: 0.8, max: 1 } } }));
+    expect(isDefault(loadScoreSettings())).toBe(true);
   });
 });

@@ -9,7 +9,7 @@ import { CityAutocomplete } from "../components/CityAutocomplete";
 import { buildTieredGraphAccess } from "./tieredGraphAccess";
 import { MIN_STRENGTH, scoreArtistsAgainstList } from "./similarity";
 import { ScoreSettingsDialog } from "../components/ScoreSettingsDialog";
-import { isDefault, loadScoreSettings, saveScoreSettings, settingsDamping, settingsKey, settingsRepeatMax, settingsWeights, type ScoreSettings } from "./scoreSettings";
+import { isDefault, loadScoreSettings, saveScoreSettings, settingsDamping, settingsKey, settingsRangeTop, settingsWeights, type ScoreSettings } from "./scoreSettings";
 import { panelStyles, PathSteps, scoreColor, scoreFormula } from "../components/ConnectionPath";
 import { CITY_PAGE_SIZE, MAX_CITY_PAGES, pickCity, searchProgress, streamConcerts, type ConcertSearchProgress } from "./concertSearch";
 import { clampRange, defaultRange, formatRange, isoDate, maxDate, type DateRange } from "./dateRange";
@@ -117,7 +117,7 @@ export function DiscoverPage() {
     const liked = `${artists.map(pickedKey).sort().join(",")}|${settingsKey(settings)}`;
     const weights = settingsWeights(settings);
     const damping = settingsDamping(settings);
-    const repeatMax = settingsRepeatMax(settings);
+    const rangeTop = settingsRangeTop(settings);
     try {
       const tiered = await buildTieredGraphAccess();
       await tiered.prepareArtists(artists);
@@ -150,7 +150,7 @@ export function DiscoverPage() {
             // second) is left for scoreLater, after every page is in
             await tiered.prepareArtists(todo, { musicBrainz: false });
             await yieldToBrowser();
-            const graph = { ...tiered.build(), weights, repeatMax, damping };
+            const graph = { ...tiered.build(), weights, rangeTop, damping };
             const known = todo.filter((h) => graph.findNodeByName(h));
             await scoreArtistsAgainstList(graph, known, artists, yieldToBrowser, (h, s) => {
               scores.set(h, s);
@@ -164,7 +164,7 @@ export function DiscoverPage() {
             for (const h of headliners) {
               if (isStopped()) return;
               await tiered.prepareArtists([h]);
-              const graph = { ...tiered.build(), weights, repeatMax, damping };
+              const graph = { ...tiered.build(), weights, rangeTop, damping };
               const done = (s: { score: number; found: boolean }) => {
                 scoreCache.current.set(`${liked}|${h.toLowerCase()}`, s);
                 onScore(h, s);

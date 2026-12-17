@@ -3,7 +3,7 @@
  * one's weight, and how longer paths are damped. Kept in this browser (localStorage `scoreSettings`); both pages
  * share them.
  */
-import { DEFAULT_DAMPING, MAX_HOPS, REL_WEIGHTS, REPEATS, type Damping, type Weights } from "./similarity";
+import { DEFAULT_DAMPING, MAX_HOPS, REL_RANGES, REL_WEIGHTS, type Damping, type Weights } from "./similarity";
 
 export interface ScoreType {
   type: string;
@@ -29,14 +29,15 @@ export interface TypeSetting {
   /** MIN_WEIGHT..1: the weight of a one-time tie (the bottom of a range). */
   weight: number;
   /**
-   * Types that can repeat (REPEATS: collaborating, producing, opening): the top of their range, weight..1. Opening
-   * twice or more is this; a collaborator or producer climbs from `weight` towards it with each song.
+   * A ranged type (REL_RANGES: collaborating, producing, opening): the top of its range, weight..1. Opening twice or
+   * more is this. A collaborator or producer starts here, lower when the busier artist has more such links than
+   * typical (down to `weight`), and climbs back with each song.
    */
   max?: number;
 }
 
-/** Whether a type has a range (once vs repeated). */
-export const isRanged = (type: string) => type in REPEATS;
+/** Whether a type has a range (REL_RANGES). */
+export const isRanged = (type: string) => type in REL_RANGES;
 
 export interface ScoreSettings {
   types: Record<string, TypeSetting>;
@@ -61,13 +62,17 @@ export function defaultSettings(): ScoreSettings {
   return {
     types: Object.fromEntries(SCORE_TYPES.map((t) => [
       t.type,
-      { on: true, weight: REL_WEIGHTS[t.type]!, ...(isRanged(t.type) ? { max: REPEATS[t.type]!.max } : {}) },
+      isRanged(t.type)
+        ? { on: true, weight: REL_RANGES[t.type]![0], max: REL_RANGES[t.type]![1] }
+        : { on: true, weight: REL_WEIGHTS[t.type]! },
     ])),
     damping: { ...DEFAULT_DAMPING, on: true, freeOn: true },
   };
 }
 
-const STORAGE_KEY = "scoreSettings";
+// v2: collaborating and producing ranges went from "once – often" to "prolific artist – typical" (the old values
+// meant something else, so they're left behind)
+const STORAGE_KEY = "scoreSettings.v2";
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const isNum = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
@@ -130,8 +135,8 @@ export function settingsDamping(settings: ScoreSettings): Damping {
   return { factor: d.on ? d.factor : 1, free: d.on && d.freeOn ? d.free : 0 };
 }
 
-/** The tops of the ranges, for the scorer (GraphAccess.repeatMax). */
-export function settingsRepeatMax(settings: ScoreSettings): Weights {
+/** The tops of the ranges, for the scorer (GraphAccess.rangeTop). */
+export function settingsRangeTop(settings: ScoreSettings): Weights {
   return Object.fromEntries(SCORE_TYPES.filter((t) => isRanged(t.type)).map((t) => [t.type, settings.types[t.type]!.max!]));
 }
 
