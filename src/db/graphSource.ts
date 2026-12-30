@@ -23,6 +23,8 @@ export interface Neighbor {
   relType: string;
   /** True when the artist looked up is the edge's source (unknown for server lookups). */
   outgoing?: boolean;
+  /** How often: shows for opened_for, song credits for collaborations (when the graph knows). */
+  count?: number;
 }
 
 interface RemoteEntry {

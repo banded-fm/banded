@@ -94,7 +94,9 @@ Explore mode:
           collaborated_with, produced_for, opened_for ticked on in the legend
           (GraphLegend: checkbox, colour and arrow direction per type; node
           colours; remembered in localStorage). Hidden types also hide the artists
-          only they connect. Edges keep their stored direction (member → group, ...)
+          only they connect. Edges keep their stored direction (member → group, ...). Two acts that each
+          opened for the other get one arrow (SceneGraph keptOpenedFor): the way they shared more bills (edge
+          count), on a tie towards the act more acts have opened for (node metadata.headlined), then by id
         → In-memory SceneGraph renders as force-directed graph
         → Graph persists in localStorage across sessions, with each artist's position (graph/positions.ts),
           so it reopens laid out as it was left, including artists moved by hand. A graph with no positions yet
