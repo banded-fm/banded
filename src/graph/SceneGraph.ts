@@ -38,6 +38,10 @@ export class SceneGraph {
     }
   }
 
+  getEdge(id: string): GraphEdge | undefined {
+    return this.edges.get(id);
+  }
+
   getNode(id: string): GraphNode | undefined {
     return this.nodes.get(id);
   }
@@ -100,8 +104,10 @@ export class SceneGraph {
     const links: ForceGraphLinkData[] = [];
     const reached = new Set<string>();
 
+    const hidden = this.mutualOpenersHidden();
     for (const edge of this.edges.values()) {
       if (visibleTypes && !visibleTypes.has(edge.type)) continue;
+      if (hidden.has(edge.id)) continue;
       // Only include edges where both nodes exist
       if (this.nodes.has(edge.source) && this.nodes.has(edge.target)) {
         links.push({
@@ -128,6 +134,22 @@ export class SceneGraph {
     }
 
     return { nodes, links };
+  }
+
+  /**
+   * Two acts that each opened for the other (La Luz and Warmduscher) would get two opposite arrows: one is kept
+   * (keptOpenedFor), the other's id is returned here to leave out of the drawing.
+   */
+  private mutualOpenersHidden(): Set<string> {
+    const hidden = new Set<string>();
+    for (const edge of this.edges.values()) {
+      if (edge.type !== "opened_for") continue;
+      const reverse = this.edges.get(`${edge.target}-opened_for-${edge.source}`);
+      if (!reverse || hidden.has(edge.id) || hidden.has(reverse.id)) continue;
+      const kept = keptOpenedFor(edge, reverse, (id) => this.nodes.get(id)?.metadata?.headlined as number | undefined);
+      hidden.add(kept === edge ? reverse.id : edge.id);
+    }
+    return hidden;
   }
 
   get nodeCount(): number {
@@ -173,4 +195,17 @@ export class SceneGraph {
     this.expandedNodes.clear();
     localStorage.removeItem(SceneGraph.STORAGE_KEY);
   }
+}
+
+/**
+ * Of two acts that each opened for the other, which way the one arrow points: the way they shared more bills
+ * (edge metadata.count, shows); on a tie, to the act more acts have opened for in all (node metadata.headlined,
+ * when known), the bigger headliner; then by id, so it's always the same one.
+ */
+export function keptOpenedFor(a: GraphEdge, b: GraphEdge, headlined: (id: string) => number | undefined): GraphEdge {
+  const shows = (e: GraphEdge) => (typeof e.metadata?.count === "number" ? e.metadata.count : 1);
+  if (shows(a) !== shows(b)) return shows(a) > shows(b) ? a : b;
+  const ha = headlined(a.target), hb = headlined(b.target);
+  if (ha !== undefined && hb !== undefined && ha !== hb) return ha > hb ? a : b;
+  return a.id < b.id ? a : b;
 }

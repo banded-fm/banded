@@ -72,7 +72,12 @@ async function expandArtist(target: SearchResolution, graph: SceneGraph): Promis
   const filtered = neighbors.filter((n) => n.node.type !== "album");
   debugLog.log(`Expanding "${name}": found ${filtered.length} connections (${neighbors.length - filtered.length} albums hidden)`);
 
-  for (const { node: neighbor, relType, outgoing } of filtered) {
+  // How many acts have opened for this artist (its incoming opened_for links): which way a mutual pair's one
+  // arrow points, when they shared as many bills each way (SceneGraph keptOpenedFor)
+  const headlined = (list: typeof filtered) => list.filter((n) => n.relType === "opened_for" && n.outgoing === false).length;
+  graph.addNode({ id, type: nodeType, name, metadata: { headlined: headlined(filtered) } } as GraphNode);
+
+  for (const { node: neighbor, relType, outgoing, count } of filtered) {
     const neighborNodeType = mapNodeType(neighbor.type);
     graph.addNode({
       id: neighbor.id,
@@ -91,7 +96,18 @@ async function expandArtist(target: SearchResolution, graph: SceneGraph): Promis
       source,
       target,
       type: edgeType,
+      ...(count !== undefined ? { metadata: { count } } : {}),
     });
+  }
+
+  // Acts that each opened for the other, as often: how many acts opened for the other one, to choose the arrow
+  const mutual = filtered.filter((n) => n.relType === "opened_for" && n.outgoing === true
+    && filtered.some((m) => m.relType === "opened_for" && m.outgoing === false && m.node.id === n.node.id && (m.count ?? 1) === (n.count ?? 1)));
+  for (const { node: other } of mutual) {
+    if (typeof graph.getNode(other.id)?.metadata?.headlined === "number") continue;
+    const theirs = (await getArtistNeighbors(other.id)).filter((n) => n.node.type !== "album");
+    const node = graph.getNode(other.id);
+    if (node && theirs.some((n) => n.outgoing !== undefined)) graph.addNode({ ...node, metadata: { ...node.metadata, headlined: headlined(theirs) } });
   }
 
   return id;

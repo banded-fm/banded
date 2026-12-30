@@ -89,3 +89,35 @@ describe("legend", () => {
     for (const r of EXPLORE_RELATIONSHIPS) expect(EDGE_COLORS[r.type]).toBe(edgeMark(r.type).color);
   });
 });
+
+describe("acts that opened for each other", () => {
+  function mutual(laLuzShows?: number, warmShows?: number, headlined?: [number, number]) {
+    const g = new SceneGraph();
+    g.addNode({ id: "laluz", type: "artist", name: "La Luz", ...(headlined ? { metadata: { headlined: headlined[0] } } : {}) });
+    g.addNode({ id: "warm", type: "artist", name: "Warmduscher", ...(headlined ? { metadata: { headlined: headlined[1] } } : {}) });
+    g.markExpanded("laluz");
+    g.addEdge({ id: "laluz-opened_for-warm", source: "laluz", target: "warm", type: "opened_for", ...(laLuzShows ? { metadata: { count: laLuzShows } } : {}) });
+    g.addEdge({ id: "warm-opened_for-laluz", source: "warm", target: "laluz", type: "opened_for", ...(warmShows ? { metadata: { count: warmShows } } : {}) });
+    return g.toForceGraphData().links.filter((l) => l.type === "opened_for").map((l) => `${l.source}>${l.target}`);
+  }
+
+  it("draws one arrow, the way they shared more bills", () => {
+    expect(mutual(3, 1)).toEqual(["laluz>warm"]);
+    expect(mutual(1, 2)).toEqual(["warm>laluz"]);
+  });
+
+  it("on a tie, points to the bigger headliner (more acts have opened for them)", () => {
+    expect(mutual(1, 1, [40, 12])).toEqual(["warm>laluz"]);
+    expect(mutual(2, 2, [5, 12])).toEqual(["laluz>warm"]);
+  });
+
+  it("always picks the same one when nothing tells them apart (graphs saved before shows were kept)", () => {
+    expect(mutual()).toEqual(mutual());
+    expect(mutual()).toHaveLength(1);
+  });
+
+  it("leaves a one-way opener alone", () => {
+    const g = graph();
+    expect(g.toForceGraphData().links.some((l) => l.type === "opened_for")).toBe(true);
+  });
+});
