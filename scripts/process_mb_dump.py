@@ -19,7 +19,7 @@ Requirements:
 
 Which artists: every artist within 6 hops of the curated seeds (src/game/artists.ts, by MBID)
 and of each artist with a concert in banded-data (CONCERTDB_HOPS, default 6),
-over band relationships (member of / supporting musician), plus the artists whose
+over band relationships (member of / supporting musician / stage name / collaboration), plus the artists whose
 records they played on or produced (record_artists: e.g. Zach Bryan, reached only
 through the musicians on his records). If graph.db.gz comes out over MAX_GZIP_MB,
 it is rebuilt with one hop fewer around banded-data's artists until it fits;
@@ -72,7 +72,12 @@ USER_AGENT = "Banded/0.1 ( https://banded.fm )"
 RELEVANT_ARTIST_ARTIST_TYPES = {
     "member of band",
     "supporting musician",
+    "is person",        # entity0 performs as entity1, a stage name (Maryam Qudus -> Space Moth)
+    "collaboration",    # entity0 is part of the collaboration entity1 (Lou Reed -> Lou Reed & Metallica)
 }
+# The graph's name for each (graph_schema.REL_TYPES); "member of band" is member_of or former_member_of
+BAND_REL_NAMES = {"supporting musician": "support_musician", "is person": "performs_as",
+                  "collaboration": "in_collaboration"}
 
 # Relationship types we care about for artist-to-recording credits
 # Credits kept (see COLLAB_REL_TYPES): producing and performing. Engineering
@@ -684,7 +689,8 @@ def build_collaborations(
     print("Building collaborations (credited artist -> album artist)...")
     members = set()
     for e0, e1, rel_type, _ in relationships:
-        if rel_type == "member of band":
+        # a stage name's and a collaboration's credits are the person's too: the edge already says it
+        if rel_type in ("member of band", "is person", "collaboration"):
             members.add((e0, e1))
             members.add((e1, e0))
     counts: dict[tuple[str, str, str], int] = defaultdict(int)
@@ -741,7 +747,7 @@ def build_collaborations(
 # MusicBrainz ID; plus the artists with concerts in banded-data
 # (https://github.com/banded-fm/banded-data), read from its ledger. The
 # graph is every artist within a seed's hop budget over band relationships
-# (member of / supporting musician).
+# (member of / supporting musician / stage name / collaboration).
 GAME_ARTISTS_FILE = PROJECT_DIR / "src" / "game" / "artists.ts"
 
 
@@ -886,7 +892,7 @@ def band_edges(relationships, artists, reachable_gids):
         if rel_type == "member of band":
             mapped = "member_of" if current[(gid0, gid1)] else "former_member_of"
         else:
-            mapped = "support_musician"
+            mapped = BAND_REL_NAMES[rel_type]
         key = (gid0, gid1, mapped)
         if key not in seen:
             seen.add(key)

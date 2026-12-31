@@ -31,6 +31,8 @@ function mapEdgeType(dbRelType: string): EdgeType {
     case "member_of": return "member_of";
     case "former_member_of": return "former_member_of";
     case "support_musician": return "support_musician";
+    case "performs_as": return "performs_as";
+    case "in_collaboration": return "in_collaboration";
     case "opened_for": return "opened_for";
     case "collaborated_with": return "collaborated_with";
     case "produced_for": return "produced_for";

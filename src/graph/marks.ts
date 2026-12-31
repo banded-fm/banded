@@ -18,6 +18,8 @@ export const EDGE_MARKS: Partial<Record<EdgeType, EdgeMark>> = {
   member_of: { color: "#7A1631", width: 1.5, dash: [] },
   former_member_of: { color: "#6B4A50", width: 1.5, dash: [2.5, 1.5] },
   support_musician: { color: "#7A1631", width: 1, dash: [1.5, 1.25] },
+  performs_as: { color: "#2E0A14", width: 2, dash: [] },
+  in_collaboration: { color: "#7A1631", width: 1.5, dash: [5, 1.5] },
   collaborated_with: { color: "#1F7A74", width: 1, dash: [] },
   produced_for: { color: "#5B3E9A", width: 1, dash: [] },
   opened_for: { color: "#D4561A", width: 0.65, dash: [], chevrons: true },

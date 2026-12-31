@@ -54,6 +54,8 @@ const ARTIST_REL_TYPES = new Set([
   "member_of",
   "former_member_of",
   "support_musician",
+  "performs_as",
+  "in_collaboration",
   "collaborated_with",
   "produced_for",
   "opened_for",
@@ -162,7 +164,8 @@ interface Link {
 
 // When two artists are linked more than one way, the neighbor is answered with one of them: the closest tie
 // (band ties first, as the app lists moves), then the larger count, then the looked-up artist as the source.
-const REL_PRIORITY = ["member_of", "former_member_of", "support_musician", "collaborated_with", "produced_for", "opened_for"];
+const REL_PRIORITY = ["performs_as", "member_of", "in_collaboration", "former_member_of", "support_musician",
+  "collaborated_with", "produced_for", "opened_for"];
 
 function better(a: Link, b: Link): boolean {
   const pa = REL_PRIORITY.indexOf(a.relType), pb = REL_PRIORITY.indexOf(b.relType);

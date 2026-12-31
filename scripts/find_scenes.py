@@ -137,7 +137,8 @@ DEFAULT_MBDUMP = ROOT / "scripts" / "data" / "mbdump"
 
 RADIUS_KM = 45             # Long Beach and Anaheim are LA; Liverpool (50 km) is not Manchester
 MIN_CITY_SHOWS = 1000      # --all: a metro's main city has at least this many shows
-REL_WEIGHT = {"member_of": 3, "former_member_of": 3, "member_discogs": 3, "support_musician": 2, "opened_for": 2,
+REL_WEIGHT = {"member_of": 3, "former_member_of": 3, "member_discogs": 3, "performs_as": 3, "in_collaboration": 3,
+              "support_musician": 2, "opened_for": 2,
               "produced_for": 1}
 CREDIT_CAP = 3             # collaborated_with: one per shared song credit, up to this
 BILL_CAP = 3               # one per bill shared here, up to this

@@ -8,6 +8,7 @@ import {
   extractMembers,
   extractBands,
   extractSupportMusicians,
+  extractArtistRelations,
   pickBestMatch,
   type MBArtist,
 } from "../api/musicbrainz";
@@ -168,5 +169,26 @@ describe("Issue: supporting musician relationship type", () => {
     const names = supporters.map((s) => s.artist.name);
     expect(names).toContain("Tom Rowley");
     expect(names).toContain("Tyler Parkford");
+  });
+});
+
+describe("stage names and collaborations (hand-written relations)", () => {
+  it("reads each with its direction: the person / the participant is the first entity", () => {
+    const a = (id: string, name: string) => ({ id, name, "sort-name": name }) as MBArtist;
+    const artist = {
+      ...a("maryam", "Maryam Qudus"),
+      relations: [
+        { type: "is person", "target-type": "artist", direction: "forward", artist: a("moth", "Space Moth") },
+        { type: "collaboration", "target-type": "artist", direction: "forward", artist: a("proj", "Qudus & Friend") },
+        { type: "collaboration", "target-type": "artist", direction: "forward", artist: a("proj", "Qudus & Friend") },
+        { type: "member of band", "target-type": "artist", direction: "forward", artist: a("band", "A Band") },
+      ],
+    } as unknown as MBArtist;
+    expect(extractArtistRelations(artist, "is person").map((r) => [r.artist.name, r.outgoing])).toEqual([["Space Moth", true]]);
+    expect(extractArtistRelations(artist, "collaboration")).toHaveLength(1);
+    const moth = { ...a("moth", "Space Moth"), relations: [
+      { type: "is person", "target-type": "artist", direction: "backward", artist: a("maryam", "Maryam Qudus") },
+    ] } as unknown as MBArtist;
+    expect(extractArtistRelations(moth, "is person")[0]!.outgoing).toBe(false);
   });
 });

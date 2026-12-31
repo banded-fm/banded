@@ -13,7 +13,7 @@ Writes:
   genres         — every genre an artist uses (id, name), replaced on each run
   relationships  — (artist numbers from artists.id and a type code from rel_types: migration 012)
                    band relationships between them (member_of, former_member_of,
-                   support_musician), and collaborations from each reachable
+                   support_musician, performs_as, in_collaboration), and collaborations from each reachable
                    artist to the artists whose records they produced or performed
                    on (produced_for, collaborated_with; `count` = song credits), and
                    opener -> headliner from the banded-data ledger (opened_for; `count` =
@@ -206,6 +206,12 @@ def main():
     insert(conn, ARTIST_UPSERT, (artist_row(d) for d in artists.values() if d["gid"] in reachable), "artists")
 
     print("\nSeeding band relationships...")
+    if conn is not None:
+        cur = conn.cursor()
+        cur.execute("SELECT 1 FROM rel_types WHERE name = 'in_collaboration'")
+        if cur.fetchone() is None:   # REL_UPSERT joins on the name: the edges would be dropped silently
+            sys.exit("ERROR: run supabase/migrations/014_stage_names_collaborations.sql first"
+                     " (rel_types has no performs_as / in_collaboration)")
     insert(conn, REL_UPSERT,
            ((a, b, rel, 1) for (a, b, rel) in mb.band_edges(relationships, artists, reachable)),
            "band relationships")

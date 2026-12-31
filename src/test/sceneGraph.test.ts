@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { SceneGraph } from "../graph/SceneGraph";
-import { DEFAULT_EXPLORE_RELS, EXPLORE_RELATIONSHIPS } from "../graph/relationships";
+import { DEFAULT_EXPLORE_RELS, EXPLORE_RELATIONSHIPS, loadVisibleRels, relationSentence, saveVisibleRels } from "../graph/relationships";
 import { EDGE_COLORS, type EdgeType } from "../graph/types";
 import { edgeMark } from "../graph/marks";
 
@@ -79,7 +79,20 @@ describe("SceneGraph unexpand", () => {
 
 describe("legend", () => {
   it("defaults to the band relationships", () => {
-    expect(DEFAULT_EXPLORE_RELS).toEqual(["member_of", "former_member_of", "support_musician"]);
+    expect(DEFAULT_EXPLORE_RELS).toEqual(["member_of", "former_member_of", "support_musician", "performs_as", "in_collaboration"]);
+  });
+
+  it("ticks types added since a list was saved (stage names, collaborations), keeping the viewer's choices", () => {
+    localStorage.setItem("explore.relTypes", JSON.stringify(["member_of", "opened_for"]));   // the old format
+    expect(loadVisibleRels()).toEqual(["member_of", "performs_as", "in_collaboration", "opened_for"]);
+    saveVisibleRels(["member_of"]);
+    expect(loadVisibleRels()).toEqual(["member_of"]);
+    localStorage.removeItem("explore.relTypes");
+  });
+
+  it("reads the new links as sentences", () => {
+    expect(relationSentence("performs_as", "Maryam Qudus", "Space Moth", true)).toBe("Maryam Qudus performs as Space Moth");
+    expect(relationSentence("in_collaboration", "Lulu", "Lou Reed", false)).toBe("Lou Reed is part of Lulu");
   });
 
   it("gives every relationship type its own mark (hue and stroke pattern together)", () => {

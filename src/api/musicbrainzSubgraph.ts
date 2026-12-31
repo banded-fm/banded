@@ -18,7 +18,8 @@ export interface MBSubgraph {
   neighbors: Array<{ node: MBSubgraphNode; relType: string; outgoing: boolean }>;
 }
 
-/** The artist (by MBID, else the best name match) and its members, bands and support relationships; null when MusicBrainz has no such artist. */
+/** The artist (by MBID, else the best name match) and its members, bands, support relationships, stage names and
+ * collaborations; null when MusicBrainz has no such artist. */
 export async function musicBrainzSubgraph({ name, id }: { name?: string; id?: string }): Promise<MBSubgraph | null> {
   if (id && isDiscogsId(id)) return null;   // a person only Discogs knows: MusicBrainz has no such artist
   const mb = await import("./musicbrainz");
@@ -39,6 +40,9 @@ export async function musicBrainzSubgraph({ name, id }: { name?: string; id?: st
   for (const m of mb.extractMembers(full)) push(m.artist, m.current ? "member_of" : "former_member_of", false);
   for (const s of mb.extractSupportedBands(full)) push(s.artist, "support_musician", true);
   for (const s of mb.extractSupportMusicians(full)) push(s.artist, "support_musician", false);
+  // A person -> their stage name (performs_as), an artist -> a collaboration they're part of (in_collaboration)
+  for (const r of mb.extractArtistRelations(full, "is person")) push(r.artist, "performs_as", r.outgoing);
+  for (const r of mb.extractArtistRelations(full, "collaboration")) push(r.artist, "in_collaboration", r.outgoing);
 
   return { node: { id: full.id, name: full.name, type: kind(full.type) }, neighbors };
 }

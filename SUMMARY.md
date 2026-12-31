@@ -23,9 +23,10 @@ The app opens on a **Home** page (no nav bar: a numbered row per page, the wordm
 ```
 Data pipeline (offline, run manually):
     MusicBrainz full dump (~4GB)
-        → Python script extracts artists, band relationships, producer/vocal/instrument credits
+        → Python script extracts artists, band relationships (member of, supporting musician, stage names
+          "is person" → performs_as, named collaborations → in_collaboration), producer/vocal/instrument credits
         → Seeds: ~145 curated artists (6 hops) + every artist with a concert in the
-          banded-data ledger (CONCERTDB_HOPS, default 6), BFS via member_of/support_musician
+          banded-data ledger (CONCERTDB_HOPS, default 6), BFS over those band relationships
         → Deduplicates memberships (any active = current, not former)
         → Credits on another artist's record → one edge per role from the credited artist
           to the record's artist: produced_for, collaborated_with (no album nodes)
@@ -90,7 +91,10 @@ Explore mode:
     User searches artist (or picks from the dropdown)
         → sql.js queries SQLite for node + neighbors
         → Only person/group nodes shown (albums filtered out)
-        → Relationships: member_of, former_member_of, support_musician shown by default;
+        → Relationships: member_of, former_member_of, support_musician, performs_as (a person → their stage
+          name: Maryam Qudus → Space Moth), in_collaboration (an artist → a named collaboration: Lou Reed →
+          Lou Reed & Metallica) shown by default (a legend saved before a type existed gets its default:
+          relationships.ts saves { on, known });
           collaborated_with, produced_for, opened_for ticked on in the legend
           (GraphLegend: checkbox, colour and arrow direction per type; node
           colours; remembered in localStorage). Hidden types also hide the artists
@@ -157,7 +161,8 @@ Connection mode (the connection score: artist-to-scene fit, SimilarityPage.tsx /
     User enters a list of artists + one target artist to compare
         → Loads browser SQLite (same DB as Explore/Play)
         → Weighted graph: each relationship has a weight (REL_WEIGHTS: member_of 1.0,
-          former_member_of 0.85, support_musician / collaborated_with / opened_for 0.8,
+          performs_as 1.0, in_collaboration 0.9, former_member_of 0.85,
+          support_musician / collaborated_with / opened_for 0.8,
           produced_for 0.3), stored as an edge length -ln(weight) (REL_DISTANCES,
           computed once), so strong ties are short; the first FREE_HOPS (2) hops are
           free (bandmates through their band score 100), each hop after that adds
@@ -441,7 +446,7 @@ scripts/
 ├── seed_supabase.py      — Seeds Supabase Postgres with the same artists and edges, uncut (--dry-run counts rows).
 ├── discogs_members.py    — Discogs people for both: members of groups in the graph whom MusicBrainz lacks
 │                           ("discogs:<id>", member_discogs), and redirects once MusicBrainz has them.
-│                           Tests: test_discogs_members.py.
+│                           Tests: test_discogs_members.py. test_process_mb_dump.py: band edges and the BFS.
 └── README.md             — Script documentation.
 
 supabase/
@@ -469,7 +474,8 @@ supabase/
 │   ├── 010_drop_special_purpose_artists.sql — removes [unknown], [anonymous]... and their relationships.
 │   ├── 011_retire_venue_search.sql — drops relationships' venue rows, venues and crawl_log (venue-search retired).
 │   ├── 012_slim_relationships.sql — relationships by artist number and type code (rel_types), ~⅓ the size.
-│   └── 013_discogs.sql — rel_types 6 member_discogs; artist_redirects (old discogs: id -> MBID).
+│   ├── 013_discogs.sql — rel_types 6 member_discogs; artist_redirects (old discogs: id -> MBID).
+│   └── 014_stage_names_collaborations.sql — rel_types 7 performs_as, 8 in_collaboration (run before re-seeding).
 ├── config.toml           — Supabase project config.
 └── README.md             — Deployment instructions.
 
@@ -514,7 +520,9 @@ CREATE TABLE genres (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
 -- 1 "former_member_of", 2 "support_musician", 3 "collaborated_with" / 4 "produced_for" (source sang/played
 -- on, or produced, target's records), 5 "opened_for" (source opened for target; banded-data), 6 "member_discogs"
 -- (source is a member of target per Discogs, which doesn't say who has left; the app renames it member_of in its
--- loaded copy, so it shows and plays as a member: graphDb.ts REL_ALIASES). Names aren't UNIQUE for that rename.
+-- loaded copy, so it shows and plays as a member: graphDb.ts REL_ALIASES), 7 "performs_as" (source
+-- performs as target, a stage name; MusicBrainz "is person"), 8 "in_collaboration" (source is part of the named
+-- collaboration target; MusicBrainz "collaboration"). Names aren't UNIQUE for that rename.
 CREATE TABLE rel_types (code INTEGER PRIMARY KEY, name TEXT NOT NULL);
 
 -- Edges between artists' numbers (nodes.n), not their MBIDs: an MBID is 36 characters, stored three times per
@@ -637,7 +645,7 @@ PostgreSQL database on Supabase (free tier, 500MB). Stores the full graph: artis
 **Schema** (`supabase/migrations/`):
 - `artists` — mbid, name, type, disambiguation, country, area (migration 004), genre_ids (migration 006: ids into `genres`, most voted first), id (migration 012: the artist's number, numbered automatically; `relationships` uses it)
 - `genres` — id, name: the MusicBrainz genres artists use (replaced on each seed; ids follow MusicBrainz's sorted genre list)
-- `rel_types` — code, name: the relationship types (migration 012; the same codes as the browser graph's `scripts/graph_schema.py`; 6 member_discogs from migration 013, answered as member_of)
+- `rel_types` — code, name: the relationship types (migration 012; the same codes as the browser graph's `scripts/graph_schema.py`; 6 member_discogs from migration 013, answered as member_of; 7 performs_as and 8 in_collaboration from migration 014)
 - `artist_redirects` — old_id, new_id (migration 013): a discogs: artist id -> the MBID MusicBrainz has since given the person; graph-neighbors follows it. Discogs people are `artists` rows with mbid `discogs:<id>`.
 - **Access**: row-level security is on for every table (migration 008) with no policy for `anon` / `authenticated`, so the public API key reads and writes nothing. The edge functions use the service role (bypasses RLS); the seed scripts connect as the owner; `concertdb_misses` reads `search_misses` through its own policy.
 - `relationships` — source_id, target_id (artist numbers, `artists.id`), rel_type (a `rel_types` code), count; keyed on (source_id, target_id, rel_type), indexed on target_id. Migration 012 changed them from MBIDs and type names as text (about a third of the size). Seeded: band relationships and `collaborated_with` / `produced_for` (count = song credits). Album table and per-album credit rows removed in migration 005; venue rows (`played_at`, `toured_with`), `venues` and `crawl_log` removed in migration 011 with venue-search.

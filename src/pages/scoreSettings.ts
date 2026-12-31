@@ -18,6 +18,8 @@ export interface ScoreType {
 export const SCORE_TYPES: ScoreType[] = [
   { type: "member_of", label: "Member", what: "in the band now" },
   { type: "former_member_of", label: "Former member", what: "used to be in the band" },
+  { type: "performs_as", label: "Stage name", what: "a person and the name they perform as" },
+  { type: "in_collaboration", label: "Collaboration project", what: "part of a named collaboration" },
   { type: "support_musician", label: "Supporting musician", what: "played live or on records with the band" },
   { type: "collaborated_with", label: "Collaborator", what: "sang or played on their records", ends: ["Once", "Often"] },
   { type: "opened_for", label: "Opened for", what: "shared a bill", ends: ["1", "2+"] },

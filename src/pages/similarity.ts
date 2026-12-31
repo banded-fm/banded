@@ -122,6 +122,8 @@ export const REL_WEIGHTS: Record<string, number> = {
   member_of: 1.0, // current band member — strongest tie
   former_member_of: 0.85, // former member
   support_musician: 0.8, // touring or supporting musician
+  performs_as: 1.0, // a person and their stage name (Maryam Qudus -> Space Moth): the same artist
+  in_collaboration: 0.9, // part of a named collaboration (Lou Reed -> Lou Reed & Metallica)
   collaborator: 0.8, // album co-credit between two people (graphs built before collaborated_with)
   // The ranged types (REL_RANGES): where a one-time tie with an artist of typical size sits
   collaborated_with: 0.78, // sang, played or performed on the other artist's records (once, ONE_OFF up its range)
