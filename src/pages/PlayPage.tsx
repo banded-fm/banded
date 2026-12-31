@@ -223,13 +223,15 @@ async function generateGameFromIds(
 /** Order of a move's connection in the list: band ties first, then records and shows. */
 function relTypePriority(relType: string): number {
   switch (relType) {
-    case "member_of": return 0;
-    case "former_member_of": return 1;
-    case "support_musician": return 2;
-    case "collaborated_with": return 3;
-    case "produced_for": return 4;
-    case "opened_for": return 5;
-    default: return 6;
+    case "performs_as": return 0;
+    case "member_of": return 1;
+    case "in_collaboration": return 2;
+    case "former_member_of": return 3;
+    case "support_musician": return 4;
+    case "collaborated_with": return 5;
+    case "produced_for": return 6;
+    case "opened_for": return 7;
+    default: return 8;
   }
 }
 
@@ -243,6 +245,8 @@ function formatRelType(relType: string, nodeType: string, outgoing: boolean): st
     case "member_of": return nodeType === "group" ? "group" : "member";
     case "former_member_of": return nodeType === "group" ? "former group" : "former member";
     case "support_musician": return nodeType === "group" ? "supported" : "support musician";
+    case "performs_as": return outgoing ? "stage name" : "real name";
+    case "in_collaboration": return outgoing ? "collaboration" : "in the collaboration";
     case "collaborated_with": return "collaborator";
     case "produced_for": return outgoing ? "produced for" : "producer";
     case "opened_for": return outgoing ? "headliner" : "opener";

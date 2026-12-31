@@ -16,6 +16,8 @@ export const EXPLORE_RELATIONSHIPS: RelationshipInfo[] = [
   { type: "member_of", label: "Member", direction: "member → group", defaultOn: true },
   { type: "former_member_of", label: "Former member", direction: "member → group", defaultOn: true },
   { type: "support_musician", label: "Supporting musician", direction: "musician → group", defaultOn: true },
+  { type: "performs_as", label: "Stage name", direction: "person → stage name", defaultOn: true },
+  { type: "in_collaboration", label: "Collaboration project", direction: "artist → project", defaultOn: true },
   { type: "collaborated_with", label: "Played or sang on their records", direction: "musician → record's artist", defaultOn: false },
   { type: "produced_for", label: "Produced their records", direction: "producer → record's artist", defaultOn: false },
   { type: "opened_for", label: "Opened for", direction: "opener → headliner", defaultOn: false },
@@ -36,6 +38,8 @@ export function relationSentence(relType: string, from: string, to: string, from
     case "member_of": return `${s} is a member of ${t}`;
     case "former_member_of": return `${s} was a member of ${t}`;
     case "support_musician": return `${s} played with ${t} as a supporting musician`;
+    case "performs_as": return `${s} performs as ${t}`;
+    case "in_collaboration": return `${s} is part of ${t}`;
     case "collaborated_with": return `${s} played or sang on ${t}'s records`;
     case "produced_for": return `${s} produced ${t}'s records`;
     case "opened_for": return `${s} opened for ${t}`;
@@ -47,12 +51,23 @@ export const DEFAULT_EXPLORE_RELS: EdgeType[] = EXPLORE_RELATIONSHIPS.filter((r)
 
 const STORAGE_KEY = "explore.relTypes";
 
-/** The viewer's ticked types (this browser), else the defaults. */
+/** The types the legend had before stage names and collaboration projects (a list saved then didn't know them). */
+const FIRST_TYPES = ["member_of", "former_member_of", "support_musician", "collaborated_with", "produced_for", "opened_for"];
+
+/**
+ * The viewer's ticked types (this browser), else the defaults. Saved as { on, known }: a type added to the legend
+ * since (not in `known`) starts as its default, rather than unticked. A plain list is from before `known`.
+ */
 export function loadVisibleRels(): EdgeType[] {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    const known = new Set<string>(EXPLORE_RELATIONSHIPS.map((r) => r.type));
-    if (Array.isArray(saved)) return saved.filter((t): t is EdgeType => typeof t === "string" && known.has(t));
+    const all = new Set<string>(EXPLORE_RELATIONSHIPS.map((r) => r.type));
+    const [on, known]: [unknown, unknown] = Array.isArray(saved) ? [saved, FIRST_TYPES] : [saved?.on, saved?.known];
+    if (Array.isArray(on) && Array.isArray(known)) {
+      const ticked = new Set(on.filter((t): t is string => typeof t === "string"));
+      return EXPLORE_RELATIONSHIPS.filter((r) => known.includes(r.type) ? ticked.has(r.type) : r.defaultOn)
+        .map((r) => r.type).filter((t) => all.has(t));
+    }
   } catch {
     /* no storage: defaults */
   }
@@ -61,7 +76,7 @@ export function loadVisibleRels(): EdgeType[] {
 
 export function saveVisibleRels(types: EdgeType[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(types));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ on: types, known: EXPLORE_RELATIONSHIPS.map((r) => r.type) }));
   } catch {
     /* not remembered */
   }

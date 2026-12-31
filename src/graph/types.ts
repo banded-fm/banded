@@ -69,6 +69,8 @@ export type EdgeType =
   | "member_of"
   | "former_member_of"
   | "support_musician"
+  | "performs_as"
+  | "in_collaboration"
   | "played_at"
   | "located_in"
   | "part_of_scene"
@@ -127,6 +129,8 @@ export const EDGE_COLORS: Record<EdgeType, string> = {
   member_of: "#7A1631",
   former_member_of: "#6B4A50",
   support_musician: "#7A1631",
+  performs_as: "#2E0A14",
+  in_collaboration: "#7A1631",
   played_at: "#2E0A14",
   located_in: "#1F7A74",
   part_of_scene: "#5B3E9A",

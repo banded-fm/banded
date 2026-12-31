@@ -11,6 +11,8 @@ The browser graph's SQLite schema (public/graph.db.gz), for the scripts that wri
     edges(source INTEGER, target INTEGER, rel_type INTEGER, count INTEGER)
         source/target: nodes.n; rel_type: rel_types.code
         count: song credits for collaborated_with / produced_for, shows for opened_for; NULL for band edges
+        performs_as: a person -> their stage name (Maryam Qudus -> Space Moth); in_collaboration: an artist -> a
+        named collaboration they're part of (Lou Reed -> Lou Reed & Metallica). Both from MusicBrainz
     genres(id INTEGER PRIMARY KEY, name TEXT): the genres the nodes use
     graph_meta(key TEXT PRIMARY KEY, value TEXT)
     redirects(old TEXT PRIMARY KEY, new TEXT): an artist id the graph used to have -> the id it has now (a
@@ -33,7 +35,7 @@ LOCAL = Path(__file__).resolve().parent.parent / "public" / "graph.db.gz"
 
 # Codes are positions: append new types, never reorder (Supabase's rel_types uses the same codes).
 REL_TYPES = ("member_of", "former_member_of", "support_musician", "collaborated_with", "produced_for", "opened_for",
-             "member_discogs")
+             "member_discogs", "performs_as", "in_collaboration")
 
 TABLES = """
 CREATE TABLE nodes (n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, name TEXT NOT NULL, type TEXT NOT NULL,

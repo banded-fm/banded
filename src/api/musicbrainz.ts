@@ -322,6 +322,21 @@ export function extractSupportedBands(artist: MBArtist): Array<{
 }
 
 /**
+ * The artists linked to this one by a MusicBrainz relationship `type` ("is person", "collaboration"), each with
+ * `outgoing`: this artist is the relationship's first entity (direction forward: the person behind a stage name,
+ * the artist taking part in a collaboration).
+ */
+export function extractArtistRelations(artist: MBArtist, type: string): Array<{ artist: MBArtist; outgoing: boolean }> {
+  const seen = new Map<string, { artist: MBArtist; outgoing: boolean }>();
+  for (const rel of artist.relations ?? []) {
+    if (rel.type === type && rel["target-type"] === "artist" && rel.artist && !seen.has(rel.artist.id)) {
+      seen.set(rel.artist.id, { artist: rel.artist, outgoing: rel.direction === "forward" });
+    }
+  }
+  return [...seen.values()];
+}
+
+/**
  * Get labels associated with an artist.
  */
 export function extractLabels(artist: MBArtist): Array<{ id: string; name: string }> {
